@@ -1,10 +1,10 @@
-// ============================================
+﻿// ============================================
 // SERVICE WORKER - Marzialetty Analitic
 // Estrategia: cache-first para estáticos y CDNs,
 // network-only para la API del chat.
 // ============================================
 
-const CACHE = 'marzialetty-v2.5';
+const CACHE = 'marzialetty-v2.6';
 const CDN = [
   'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',
   'https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js',

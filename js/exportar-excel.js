@@ -22,6 +22,8 @@
   const NS_R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
   const NS_REL = 'http://schemas.openxmlformats.org/package/2006/relationships';
   const REL_BASE = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  // Paleta de marca Marzialetty (amarillo, carbón, dorado + acentos complementarios)
+  const PALETA = ['F1C40F', '2D3436', 'E6B800', '636E72', '00B894', 'E17055', '0984E3', 'B2BEC3'];
 
   function esc(s) {
     return String(s == null ? '' : s)
@@ -75,9 +77,8 @@
     };
 
     const sers = series.map((s, si) => {
-      const spPr = s.color
-        ? '<c:spPr><a:solidFill><a:srgbClr val="' + esc(s.color) + '"/></a:solidFill><a:ln><a:noFill/></a:ln></c:spPr>'
-        : '';
+      const colorHex = String(s.color || PALETA[si % PALETA.length]).replace('#', '');
+      const relleno = '<a:solidFill><a:srgbClr val="' + colorHex + '"/></a:solidFill>';
       const valBlock = '<c:val><c:numRef><c:f>' + esc(g._refsVal[si]) + '</c:f><c:numCache>' +
         '<c:formatCode>General</c:formatCode><c:ptCount val="' + s.datos.length + '"/>' +
         s.datos.map((v, i) => '<c:pt idx="' + i + '"><c:v>' + num(v) + '</c:v></c:pt>').join('') +
@@ -86,16 +87,23 @@
         '<c:pt idx="0"><c:v>' + esc(s.nombre || 'Serie ' + (si + 1)) + '</c:v></c:pt></c:strCache></c:strRef></c:tx>';
 
       if (tipo === 'pie') {
-        return '<c:ser><c:idx val="' + si + '"/><c:order val="' + si + '"/>' + tx +
-          '<c:dPt><c:idx val="0"/><c:bubble3D val="0"/><c:spPr><a:solidFill><a:srgbClr val="F1C40F"/></a:solidFill></c:spPr></c:dPt>' +
+        const puntos = g.categorias.map((_, di) => {
+          const cSector = PALETA[di % PALETA.length];
+          return '<c:dPt><c:idx val="' + di + '"/><c:bubble3D val="0"/><c:spPr>' +
+            '<a:solidFill><a:srgbClr val="' + cSector + '"/></a:solidFill>' +
+            '<a:ln w="19050"><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill></a:ln></c:spPr></c:dPt>';
+        }).join('');
+        return '<c:ser><c:idx val="' + si + '"/><c:order val="' + si + '"/>' + tx + puntos +
           catBlock() + valBlock + '</c:ser>';
       }
       if (tipo === 'line') {
-        return '<c:ser><c:idx val="' + si + '"/><c:order val="' + si + '"/>' + tx + spPr +
-          '<c:marker><c:symbol val="circle"/><c:size val="5"/></c:marker>' +
+        return '<c:ser><c:idx val="' + si + '"/><c:order val="' + si + '"/>' + tx +
+          '<c:spPr><a:ln w="28575">' + relleno + '</a:ln></c:spPr>' +
+          '<c:marker><c:symbol val="circle"/><c:size val="5"/><c:spPr>' + relleno + '</c:spPr></c:marker>' +
           catBlock() + valBlock + '<c:smooth val="0"/></c:ser>';
       }
-      return '<c:ser><c:idx val="' + si + '"/><c:order val="' + si + '"/>' + tx + spPr +
+      return '<c:ser><c:idx val="' + si + '"/><c:order val="' + si + '"/>' + tx +
+        '<c:spPr>' + relleno + '<a:ln><a:noFill/></a:ln></c:spPr>' +
         '<c:invertIfNegative val="0"/>' + catBlock() + valBlock + '</c:ser>';
     }).join('');
 
@@ -122,7 +130,10 @@
       '<c:autoTitleDeleted val="0"/><c:plotArea><c:layout/>' + cuerpo + '<c:spPr>' +
       '<a:noFill/><a:ln><a:noFill/></a:ln></c:spPr></c:plotArea>' +
       '<c:legend><c:legendPos val="b"/><c:overlay val="0"/></c:legend>' +
-      '<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart></c:chartSpace>';
+      '<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart>' +
+      '<c:spPr><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill>' +
+      '<a:ln w="9525"><a:solidFill><a:srgbClr val="DFE6E9"/></a:solidFill></a:ln></c:spPr>' +
+      '</c:chartSpace>';
 
     function ejes(a1, a2) {
       return '<c:catAx><c:axId val="' + a1 + '"/><c:scaling><c:orientation val="minMax"/></c:scaling>' +
@@ -197,8 +208,12 @@
         if (i === iFila) {
           const v = String(r[clave] == null || r[clave] === '' ? '(vacío)' : r[clave]);
           celdas += '<x v="' + idxUnico[v] + '"/>';
-        } else if (typeof r[clave] === 'number' && isFinite(r[clave])) {
-          celdas += '<n v="' + num(r[clave]) + '"/>';
+        } else if (esNumerico(clave)) {
+          // El caché declara el campo 100% numérico: TODOS los registros
+          // deben ser <n>; cualquier nulo/vacío se coerza a 0 para no
+          // invalidar la parte (motivo típico de "reparación" de Excel).
+          const nv = Number(r[clave]);
+          celdas += '<n v="' + (isFinite(nv) ? num(nv) : '0') + '"/>';
         } else {
           celdas += '<s v="' + esc(r[clave]) + '"/>';
         }
@@ -244,8 +259,9 @@
     }).join('');
 
     const desde = parseCelda(p.celda);
+    // Layout compacto: fila de encabezados + unicos filas de datos + total general
     const refUbicacion = colLetra(desde.col - 1) + desde.row + ':' +
-      colLetra(desde.col - 1 + nVal) + (desde.row + unicos.length + 2);
+      colLetra(desde.col - 1 + nVal) + (desde.row + unicos.length + 1);
 
     const pivotTabla = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
       '<pivotTableDefinition xmlns="' + NS_MAIN + '" name="' + esc(p.nombre) + '" cacheId="' + cacheId + '" ' +
