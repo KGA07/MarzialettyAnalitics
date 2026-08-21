@@ -128,8 +128,10 @@
   window.vincularFiltrosUnaVez = function (ids, handler, marca = 'ma-filtro-listo') {
     ids.forEach(id => {
       const el = document.getElementById(id);
-      if (el && !el.dataset[marca]) {
-        el.dataset[marca] = '1';
+      // data- via setAttribute: las claves de .dataset no admiten guiones
+      const atributo = 'data-' + marca;
+      if (el && !el.hasAttribute(atributo)) {
+        el.setAttribute(atributo, '1');
         el.addEventListener('change', handler);
         el.addEventListener('input', handler);
       }
