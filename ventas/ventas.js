@@ -337,7 +337,7 @@ window.exportarExcelDashboard = async function() {
   try {
     const workbook = new ExcelJS.Workbook();
     const sheet = workbook.addWorksheet('Datos de Ventas');
-  
+
   // Agregar datos
   sheet.columns = [
     { header: 'Código', key: 'codigo', width: 15 },
@@ -351,40 +351,61 @@ window.exportarExcelDashboard = async function() {
     { header: 'Fecha', key: 'fecha', width: 15 },
     { header: 'Tipo', key: 'tipo', width: 10 }
   ];
-  
+
   sheet.addRows(datosFiltrados);
-  
+
   // Configurar estilos básicos
   sheet.getRow(1).font = { bold: true };
   sheet.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFf1c40f' } };
-  
-  // Crear hoja de Dashboard para los gráficos
-  const dashSheet = workbook.addWorksheet('Dashboard');
-  dashSheet.getColumn('A').width = 2;
-  
-  let currentImageRow = 2;
-  
-  // Agregar gráficos
-  const chartIds = ['chartClasificacion', 'chartVentas', 'chartClientes', 'chartFechas', 'chartProductos', 'chartTipos'];
-  
-  for (let id of chartIds) {
-    const canvas = document.getElementById(id);
-    if (canvas) {
-      const base64Image = canvas.toDataURL('image/png');
-      const imageId = workbook.addImage({
-        base64: base64Image,
-        extension: 'png',
-      });
-      dashSheet.addImage(imageId, {
-        tl: { col: 1, row: currentImageRow },
-        ext: { width: 500, height: 300 }
-      });
-      currentImageRow += 16;
-    }
-  }
-  
-  const buffer = await workbook.xlsx.writeBuffer();
-    const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+
+    const blob = await ExcelNativo.generar(workbook, {
+      graficos: [
+        {
+          hoja: 'Gráficos', celda: 'B2', tipo: 'bar', titulo: 'Litros por Clasificación',
+          categorias: agrupar(datosFiltrados, 'clasificacion', 'litros').labels,
+          series: [{ nombre: 'Litros', datos: agrupar(datosFiltrados, 'clasificacion', 'litros').values, color: 'F1C40F' }]
+        },
+        {
+          hoja: 'Gráficos', celda: 'B22', tipo: 'pie', titulo: 'Ventas ($) por Clasificación',
+          categorias: agrupar(datosFiltrados, 'clasificacion', 'total').labels,
+          series: [{ nombre: 'Ventas ($)', datos: agrupar(datosFiltrados, 'clasificacion', 'total').values }]
+        },
+        {
+          hoja: 'Gráficos', celda: 'B42', tipo: 'bar', titulo: 'Top 10 Clientes por Litros',
+          categorias: agrupar(datosFiltrados, 'cliente', 'litros', 10).labels.map(l => l.substring(0, 25)),
+          series: [{ nombre: 'Litros', datos: agrupar(datosFiltrados, 'cliente', 'litros', 10).values, color: 'E6B80F' }]
+        },
+        {
+          hoja: 'Gráficos', celda: 'B62', tipo: 'line', titulo: 'Evolución de Ventas por Fecha',
+          categorias: agrupar(datosFiltrados, 'fecha', 'total').labels,
+          series: [{ nombre: 'Ventas ($)', datos: agrupar(datosFiltrados, 'fecha', 'total').values, color: '2D3436' }]
+        },
+        {
+          hoja: 'Gráficos', celda: 'B82', tipo: 'bar', titulo: 'Top 10 Productos por Litros',
+          categorias: agrupar(datosFiltrados, 'descripcion', 'litros', 10).labels.map(l => l.substring(0, 30)),
+          series: [{ nombre: 'Litros', datos: agrupar(datosFiltrados, 'descripcion', 'litros', 10).values, color: '0984E3' }]
+        },
+        {
+          hoja: 'Gráficos', celda: 'B102', tipo: 'pie', titulo: 'Facturación por Tipo de Comprobante',
+          categorias: agrupar(datosFiltrados, 'tipo', 'total').labels,
+          series: [{ nombre: 'Total ($)', datos: agrupar(datosFiltrados, 'tipo', 'total').values }]
+        }
+      ],
+      pivotes: [
+        {
+          celda: 'A3', nombre: 'TD_Facturacion_Cliente', hojaDatos: 'Datos de Ventas',
+          encabezados: sheet.columns.map(c => c.header), claves: sheet.columns.map(c => c.key),
+          registros: datosFiltrados, campoFila: 'Cliente',
+          valores: [{ header: 'Total ($)', clave: 'total', func: 'sum' }, { header: 'Litros Totales', clave: 'litros', func: 'sum' }]
+        },
+        {
+          celda: 'F3', nombre: 'TD_Litros_Clasificacion', hojaDatos: 'Datos de Ventas',
+          encabezados: sheet.columns.map(c => c.header), claves: sheet.columns.map(c => c.key),
+          registros: datosFiltrados, campoFila: 'Clasificación',
+          valores: [{ header: 'Cantidad', clave: 'cantidad', func: 'sum' }, { header: 'Litros Totales', clave: 'litros', func: 'sum' }]
+        }
+      ]
+    });
     descargarBlob(blob, 'Ventas_Dashboard.xlsx');
   } catch (err) {
     console.error('Error al exportar Excel:', err);

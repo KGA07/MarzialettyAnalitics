@@ -492,14 +492,8 @@ const FMT_DECIMAL = '#,##0.00';
 const FMT_PORCENTAJE = '0.0"%"';
 
 function imagenBase64(nombreChart) {
-  const ch = DashboardState.charts[nombreChart];
-  if (!ch || !ch.canvas || typeof ExcelJS === 'undefined') return null;
-  try {
-    return ch.canvas.toDataURL('image/png', 1);
-  } catch (e) {
-    console.warn('No se pudo capturar el gráfico', nombreChart, e);
-    return null;
-  }
+  // Ya no se usan imágenes: los gráficos se generan como objetos nativos de Excel
+  return null;
 }
 
 function tituloSeccion(ws, fila, texto) {
@@ -537,16 +531,8 @@ function agregarTabla(ws, nombre, filaInicio, columnas, filas, formatos) {
   return filaInicio + filas.length + 3;
 }
 
-function agregarImagen(ws, nombreChart, fila) {
-  const b64 = imagenBase64(nombreChart);
-  if (!b64) return fila;
-  const imgId = wb_actual.addImage({ base64: b64, extension: 'png' });
-  ws.addImage(imgId, {
-    tl: { col: 0, row: fila - 1 },
-    ext: { width: EXPORT_CFG.img.width, height: EXPORT_CFG.img.height }
-  });
-  return fila + Math.ceil(EXPORT_CFG.img.height / EXPORT_CFG.filaPx) + 2;
-}
+// Los gráficos del Excel ya no son imágenes: se inyectan como gráficos
+// nativos de Excel desde window.ExcelNativo (ver js/exportar-excel.js).
 
 let wb_actual = null;
 
@@ -573,10 +559,105 @@ async function exportarAExcel() {
     hojaStockCompras(wb_actual, m);
     hojaProductos(wb_actual, m);
 
-    const buffer = await wb_actual.xlsx.writeBuffer();
-    const blob = new Blob([buffer], {
-      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    // Detalle plano para la tabla dinámica (encabezados en A1)
+    const encDetalle = ['Producto', 'Clasificación', 'Litros', 'Unidades', 'Facturación ($)', '% del Total', 'Margen %'];
+    const clavesDetalle = ['producto', 'clasificacion', 'litros', 'unidades', 'facturacion', 'porcentaje', 'margenPct'];
+    const registrosDetalle = m.tabla.map(t => ({
+      producto: t.producto,
+      clasificacion: t.clasificacion || '(sin clasificación)',
+      litros: Number(t.litros) || 0,
+      unidades: Number(t.unidades) || 0,
+      facturacion: Number(t.facturacion) || 0,
+      porcentaje: Number(t.porcentaje) || 0,
+      margenPct: t.margenPct != null ? Number(t.margenPct) : null
+    }));
+    const wsDet = wb_actual.addWorksheet('Detalle Productos');
+    wsDet.columns = [
+      { header: encDetalle[0], key: clavesDetalle[0], width: 42 },
+      { header: encDetalle[1], key: clavesDetalle[1], width: 22 },
+      { header: encDetalle[2], key: clavesDetalle[2], width: 12 },
+      { header: encDetalle[3], key: clavesDetalle[3], width: 12 },
+      { header: encDetalle[4], key: clavesDetalle[4], width: 16 },
+      { header: encDetalle[5], key: clavesDetalle[5], width: 12 },
+      { header: encDetalle[6], key: clavesDetalle[6], width: 12 }
+    ];
+    wsDet.addRows(registrosDetalle);
+    wsDet.getRow(1).font = { bold: true };
+
+    // Plan de gráficos nativos + tablas dinámicas
+    const graficos = [];
+    graficos.push({
+      hoja: 'Gráficos', celda: 'B2', tipo: 'line', titulo: 'Evolución Mensual de Ventas',
+      categorias: m.charts.evolucion.labels,
+      series: [{ nombre: 'Ventas ($)', datos: m.charts.evolucion.datos, color: 'F1C40F' }]
     });
+    if (m.charts.comparativoAnual && m.charts.comparativoAnual.disponible) {
+      graficos.push({
+        hoja: 'Gráficos', celda: 'B22', tipo: 'bar', titulo: 'Comparativo Anual de Ventas',
+        categorias: m.charts.comparativoAnual.labels,
+        series: m.charts.comparativoAnual.datasets.map(d => ({ nombre: d.label, datos: d.datos }))
+      });
+    }
+    if (m.charts.porClasificacion && m.charts.porClasificacion.labels.length) {
+      graficos.push({
+        hoja: 'Gráficos', celda: 'B42', tipo: 'pie', titulo: 'Ventas por Clasificación',
+        categorias: m.charts.porClasificacion.labels,
+        series: [{ nombre: 'Facturación ($)', datos: m.charts.porClasificacion.datos }]
+      });
+    }
+    const r = DashboardState.reporte;
+    if (r) {
+      const vls = r.charts.ventasLitrosSucursal;
+      if (vls.labels.length) {
+        graficos.push({
+          hoja: 'Gráficos', celda: 'B62', tipo: 'line', titulo: 'Ventas en Litros por Sucursal',
+          categorias: vls.labels,
+          series: vls.datasets.map(d => ({ nombre: d.label, datos: d.datos }))
+        });
+      }
+      const cli = r.charts.comparativoLitros;
+      if (cli && cli.disponible) {
+        graficos.push({
+          hoja: 'Gráficos', celda: 'B82', tipo: 'bar', titulo: 'Comparativo Interanual de Litros',
+          categorias: cli.labels,
+          series: cli.datasets.map(d => ({ nombre: d.label, datos: d.datos }))
+        });
+      }
+      graficos.push({
+        hoja: 'Gráficos', celda: 'B102', tipo: 'bar', titulo: 'Litros Comprados por Mes',
+        categorias: r.charts.comprasLitros.labels,
+        series: [{ nombre: 'Litros', datos: r.charts.comprasLitros.datos, color: '0984E3' }]
+      });
+      graficos.push({
+        hoja: 'Gráficos', celda: 'B122', tipo: 'line', titulo: 'Flujo de Stock Acumulado (Lts)',
+        categorias: r.charts.flujoStock.labels,
+        series: [{ nombre: 'Acumulado (Lts)', datos: r.charts.flujoStock.datos, color: '00B894' }]
+      });
+      const td = r.charts.topProductosDolares;
+      if (td.labels.length) {
+        graficos.push({
+          hoja: 'Gráficos', celda: 'B142', tipo: 'bar', titulo: 'Top Productos por Facturación',
+          categorias: td.labels.map(l => String(l).substring(0, 30)),
+          series: [{ nombre: 'Facturación ($)', datos: td.datos, color: 'E6B80F' }]
+        });
+      }
+    }
+
+    const blob = await ExcelNativo.generar(wb_actual, {
+      graficos,
+      pivotes: [{
+        celda: 'A3', nombre: 'TD_Productos_Clasificacion', hojaDatos: 'Detalle Productos',
+        encabezados: encDetalle, claves: clavesDetalle,
+        registros: registrosDetalle, campoFila: 'Clasificación',
+        valores: [
+          { header: 'Facturación ($)', clave: 'facturacion', func: 'sum' },
+          { header: 'Litros', clave: 'litros', func: 'sum' },
+          { header: 'Unidades', clave: 'unidades', func: 'sum' }
+        ]
+      }],
+      tipoSalida: 'blob'
+    });
+
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -682,7 +763,6 @@ function hojaReporteEjecutivo(wb) {
   f++;
 
   f = tituloSeccion(ws, f, '🛢️ Ventas en Litros por Sucursal');
-  f = agregarImagen(ws, 'ventasLitrosSuc', f);
   const vls = r.charts.ventasLitrosSucursal;
   if (vls.labels.length) {
     const cols = ['Mes'].concat(vls.datasets.map(d => d.label));
@@ -692,7 +772,6 @@ function hojaReporteEjecutivo(wb) {
   f++;
 
   f = tituloSeccion(ws, f, '⚖️ Comparativo de Litros Interanual');
-  f = agregarImagen(ws, 'comparativoLitros', f);
   const cl = r.charts.comparativoLitros;
   if (cl.disponible) {
     const cols2 = ['Mes'].concat(cl.datasets.map(d => d.label));
@@ -702,14 +781,12 @@ function hojaReporteEjecutivo(wb) {
   f++;
 
   f = tituloSeccion(ws, f, '🚚 Litros Comprados por Mes');
-  f = agregarImagen(ws, 'comprasLitros', f);
   f = agregarTabla(ws, 'TComprasLitros', f, ['Mes', 'Litros'],
     r.charts.comprasLitros.labels.map((l, i) => [l, r.charts.comprasLitros.datos[i]]),
     { 2: FMT_ENTERO });
   f++;
 
   f = tituloSeccion(ws, f, '🔄 Flujo de Stock Acumulado (Lts)');
-  f = agregarImagen(ws, 'flujoStock', f);
   f = agregarTabla(ws, 'TFlujoStock', f, ['Mes', 'Acumulado (Lts)'],
     r.charts.flujoStock.labels.map((l, i) => [l, r.charts.flujoStock.datos[i]]),
     { 2: FMT_ENTERO });
@@ -721,14 +798,12 @@ function hojaVentas(wb, m) {
   let f = 1;
 
   f = tituloSeccion(ws, f, '📈 Evolución Mensual de Ventas');
-  f = agregarImagen(ws, 'evolucion', f);
   f = agregarTabla(ws, 'TEvolucion', f, ['Período', 'Ventas ($)'],
     m.charts.evolucion.labels.map((l, i) => [l, m.charts.evolucion.datos[i]]),
     { 2: FMT_DINERO });
 
   if (m.charts.comparativoAnual.disponible) {
     f = tituloSeccion(ws, f, '📊 Comparativo Anual de Ventas');
-    f = agregarImagen(ws, 'comparativo', f);
     const colsComp = ['Mes'].concat(m.charts.comparativoAnual.datasets.map(d => d.label));
     const filasComp = m.charts.comparativoAnual.labels.map((mes, i) =>
       colsComp.map((_, ci) => ci === 0 ? mes : m.charts.comparativoAnual.datasets[ci - 1].datos[i]));
@@ -738,7 +813,6 @@ function hojaVentas(wb, m) {
   }
 
   f = tituloSeccion(ws, f, '🎯 Ventas por Clasificación');
-  f = agregarImagen(ws, 'clasificacion', f);
   const totalClas = m.charts.porClasificacion.datos.reduce((a, b) => a + b, 0) || 1;
   f = agregarTabla(ws, 'TClasificacion', f, ['Clasificación', 'Facturación ($)', '% del Total'],
     m.charts.porClasificacion.labels.map((l, i) => [
@@ -754,7 +828,6 @@ function hojaStockCompras(wb, m) {
   let f = 1;
 
   f = tituloSeccion(ws, f, '📈 Entradas vs Salidas Mensual');
-  f = agregarImagen(ws, 'entradasSalidas', f);
   f = agregarTabla(ws, 'TMovimiento', f, ['Período', 'Entradas (u.)', 'Salidas (u.)'],
     m.charts.entradasSalidas.labels.map((l, i) => [
       l, m.charts.entradasSalidas.entradas[i], m.charts.entradasSalidas.salidas[i]
@@ -762,7 +835,6 @@ function hojaStockCompras(wb, m) {
     { 2: FMT_ENTERO, 3: FMT_ENTERO });
 
   f = tituloSeccion(ws, f, '🏬 Stock Valorizado por Depósito');
-  f = agregarImagen(ws, 'sucursales', f);
   const totDep = m.charts.distribucionDepositos.datos.reduce((a, b) => a + b, 0) || 1;
   f = agregarTabla(ws, 'TStockDepo', f, ['Depósito', 'Valorizado ($)', '% del Total'],
     m.charts.distribucionDepositos.labels.map((l, i) => [
@@ -778,13 +850,11 @@ function hojaProductos(wb, m) {
   let f = 1;
 
   f = tituloSeccion(ws, f, '🏆 Top 5 Productos (' + metricaEtiqueta(m.charts.topProductos.metrica) + ')');
-  f = agregarImagen(ws, 'topProductos', f);
   f = agregarTabla(ws, 'TTopProductos', f, ['Producto', 'Valor'],
     m.charts.topProductos.labels.map((l, i) => [l, m.charts.topProductos.datos[i]]),
     { 2: m.charts.topProductos.metrica === 'facturacion' ? FMT_DINERO : FMT_DECIMAL });
 
   f = tituloSeccion(ws, f, '💎 Top 5 Productos por Margen');
-  f = agregarImagen(ws, 'topMargen', f);
   f = agregarTabla(ws, 'TTopMargen', f, ['Producto', 'Margen ($)'],
     m.charts.margenProductos.labels.map((l, i) => [l, m.charts.margenProductos.datos[i]]),
     { 2: FMT_DINERO });
@@ -806,7 +876,6 @@ function hojaProductos(wb, m) {
     const tl = r.charts.topProductosLitros;
     if (tl.labels.length) {
       f = tituloSeccion(ws, f, '🏆 Top Productos en Litros por Sucursal');
-      f = agregarImagen(ws, 'topLitrosSuc', f);
       const colsT = ['Producto'].concat(tl.datasets.map(d => d.label));
       const filasT = tl.labels.map((l, i) => colsT.map((_, ci) => ci === 0 ? l : tl.datasets[ci - 1].datos[i - 1]));
       f = agregarTabla(ws, 'TTopLitrosSuc', f, colsT, filasT, { 2: FMT_ENTERO });
@@ -814,7 +883,6 @@ function hojaProductos(wb, m) {
     const td = r.charts.topProductosDolares;
     if (td.labels.length) {
       f = tituloSeccion(ws, f, '💵 Top Productos en $ (entre sucursales)');
-      f = agregarImagen(ws, 'topDolares', f);
       f = agregarTabla(ws, 'TTopDolares', f, ['Producto', 'Facturación ($)'],
         td.labels.map((l, i) => [l, td.datos[i]]), { 2: FMT_DINERO });
     }

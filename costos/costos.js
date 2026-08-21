@@ -417,7 +417,7 @@ window.exportarExcelDashboard = async function() {
   try {
     const workbook = new ExcelJS.Workbook();
     const sheet = workbook.addWorksheet('Análisis Costos');
-  
+
   sheet.columns = [
     { header: 'Código', key: 'codigo', width: 15 },
     { header: 'Producto', key: 'descripcion', width: 30 },
@@ -432,38 +432,88 @@ window.exportarExcelDashboard = async function() {
     { header: 'Cliente', key: 'cliente', width: 25 },
     { header: 'Fecha', key: 'fecha', width: 15 }
   ];
-  
+
   sheet.addRows(datosCombinados);
   sheet.getRow(1).font = { bold: true };
   sheet.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF00b894' } };
-  
-  const dashSheet = workbook.addWorksheet('Dashboard');
-  dashSheet.getColumn('A').width = 2;
-  
-  let currentImageRow = 2;
-  const chartIds = ['chartMargenClas', 'chartVentasCostos', 'chartTopRentables', 'chartDistribucionMargen'];
-  
-  for (let id of chartIds) {
-    const canvas = document.getElementById(id);
-    if (canvas) {
-      const base64Image = canvas.toDataURL('image/png');
-      const imageId = workbook.addImage({ base64: base64Image, extension: 'png' });
-      dashSheet.addImage(imageId, {
-        tl: { col: 1, row: currentImageRow },
-        ext: { width: 500, height: 300 }
-      });
-      currentImageRow += 16;
-    }
-  }
-  
-  const buffer = await workbook.xlsx.writeBuffer();
-    const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+
+    const gClas = agruparSuma(datosCombinados, 'clasificacion');
+    const topRent = agruparSuma(datosCombinados, 'descripcion', 'ganancia', 10);
+
+    const blob = await ExcelNativo.generar(workbook, {
+      graficos: [
+        {
+          hoja: 'Gráficos', celda: 'B2', tipo: 'bar', titulo: 'Ventas vs Costos por Clasificación',
+          categorias: gClas.labels,
+          series: [
+            { nombre: 'Total Ventas', datos: gClas.ventas, color: '0984E3' },
+            { nombre: 'Total Costos', datos: gClas.costos, color: 'D63031' }
+          ]
+        },
+        {
+          hoja: 'Gráficos', celda: 'B22', tipo: 'bar', titulo: 'Ganancia por Clasificación',
+          categorias: gClas.labels,
+          series: [{ nombre: 'Ganancia ($)', datos: gClas.ganancias, color: '00B894' }]
+        },
+        {
+          hoja: 'Gráficos', celda: 'B42', tipo: 'bar', titulo: 'Top 10 Productos más Rentables',
+          categorias: topRent.labels.map(l => l.substring(0, 30)),
+          series: [{ nombre: 'Ganancia ($)', datos: topRent.values, color: 'F1C40F' }]
+        },
+        {
+          hoja: 'Gráficos', celda: 'B62', tipo: 'pie', titulo: 'Distribución de Ventas por Clasificación',
+          categorias: gClas.labels,
+          series: [{ nombre: 'Total Ventas', datos: gClas.ventas }]
+        }
+      ],
+      pivotes: [
+        {
+          celda: 'A3', nombre: 'TD_Rentabilidad_Clasificacion', hojaDatos: 'Análisis Costos',
+          encabezados: sheet.columns.map(c => c.header), claves: sheet.columns.map(c => c.key),
+          registros: datosCombinados, campoFila: 'Clasificación',
+          valores: [
+            { header: 'Total Ventas', clave: 'totalVenta', func: 'sum' },
+            { header: 'Total Costos', clave: 'totalCosto', func: 'sum' },
+            { header: 'Ganancia', clave: 'ganancia', func: 'sum' }
+          ]
+        },
+        {
+          celda: 'F3', nombre: 'TD_Ventas_Cliente_Costos', hojaDatos: 'Análisis Costos',
+          encabezados: sheet.columns.map(c => c.header), claves: sheet.columns.map(c => c.key),
+          registros: datosCombinados, campoFila: 'Cliente',
+          valores: [{ header: 'Total Ventas', clave: 'totalVenta', func: 'sum' }]
+        }
+      ]
+    });
     descargarBlob(blob, 'Costos_Dashboard.xlsx');
   } catch (err) {
     console.error('Error al exportar Excel:', err);
     alert('❌ Error al exportar a Excel: ' + (err && err.message ? err.message : 'desconocido'));
   }
 };
+
+// Agrega por un campo y suma ventas/costos/ganancia (para los gráficos nativos)
+function agruparSuma(datos, campo, campoValor, topN) {
+  const map = {};
+  datos.forEach(d => {
+    const k = d[campo] || 'Sin dato';
+    if (!map[k]) map[k] = { ventas: 0, costos: 0, ganancias: 0, valor: 0 };
+    map[k].ventas += d.totalVenta || 0;
+    map[k].costos += d.totalCosto || 0;
+    map[k].ganancias += d.ganancia || 0;
+    if (campoValor) map[k].valor += d[campoValor] || 0;
+  });
+  let entries = Object.entries(map).sort((a, b) =>
+    (campoValor ? b[1].valor - a[1].valor : b[1].ventas - a[1].ventas));
+  if (topN) entries = entries.slice(0, topN);
+  return {
+    labels: entries.map(e => e[0]),
+    ventas: entries.map(e => e[1].ventas),
+    costos: entries.map(e => e[1].costos),
+    ganancias: entries.map(e => e[1].ganancias),
+    values: entries.map(e => campoValor ? e[1].valor : e[1].ventas)
+  };
+}
 
 window.exportarPDF = function() {
   if (!libreriaLista('html2pdf')) return;

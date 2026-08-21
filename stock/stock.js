@@ -360,7 +360,7 @@ window.exportarExcelDashboard = async function() {
   try {
     const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet('Control de Stock');
-  
+
   sheet.columns = [
     { header: 'Código', key: 'codigo', width: 15 },
     { header: 'Descripción', key: 'descripcion', width: 30 },
@@ -373,33 +373,67 @@ window.exportarExcelDashboard = async function() {
     { header: 'Salida', key: 'salida', width: 10 },
     { header: 'Saldo', key: 'saldo', width: 10 }
   ];
-  
+
   sheet.addRows(datosFiltrados);
   sheet.getRow(1).font = { bold: true };
   sheet.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFf1c40f' } };
-  
-  const dashSheet = workbook.addWorksheet('Dashboard');
-  dashSheet.getColumn('A').width = 2;
-  
-  let currentImageRow = 2;
-  // IDs reales de los gráficos renderizados en actualizarGraficos()
-  const chartIds = ['chartDepositos', 'chartEntradasSalidas', 'chartTopProductos', 'chartTiposComp'];
-  
-  for (let id of chartIds) {
-    const canvas = document.getElementById(id);
-    if (canvas) {
-      const base64Image = canvas.toDataURL('image/png');
-      const imageId = workbook.addImage({ base64: base64Image, extension: 'png' });
-      dashSheet.addImage(imageId, {
-        tl: { col: 1, row: currentImageRow },
-        ext: { width: 500, height: 300 }
-      });
-      currentImageRow += 16;
-    }
-  }
-  
-    const buffer = await workbook.xlsx.writeBuffer();
-    const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+
+    const movPorDep = agrupar(datosFiltrados, 'deposito', 'entrada', 'count');
+    const entradasPorDep = agrupar(datosFiltrados, 'deposito', 'entrada', 'sum');
+    const salidasPorDep = agrupar(datosFiltrados, 'deposito', 'salida', 'sum');
+    const movPorProd = {};
+    datosFiltrados.forEach(d => {
+      const key = d.descripcion || 'Sin descripción';
+      if (!movPorProd[key]) movPorProd[key] = 0;
+      movPorProd[key] += d.entrada + d.salida;
+    });
+    const topProdArray = Object.entries(movPorProd).sort((a, b) => b[1] - a[1]).slice(0, 10);
+    const movPorTipo = agrupar(datosFiltrados, 'tipoComp', 'entrada', 'count');
+
+    const blob = await ExcelNativo.generar(workbook, {
+      graficos: [
+        {
+          hoja: 'Gráficos', celda: 'B2', tipo: 'bar', titulo: 'Movimientos por Depósito',
+          categorias: movPorDep.labels.map(l => 'Dep. ' + l),
+          series: [{ nombre: 'Cantidad de Movimientos', datos: movPorDep.values, color: 'F1C40F' }]
+        },
+        {
+          hoja: 'Gráficos', celda: 'B22', tipo: 'bar', titulo: 'Entradas vs Salidas por Depósito',
+          categorias: entradasPorDep.labels.map(l => 'Dep. ' + l),
+          series: [
+            { nombre: 'Entradas', datos: entradasPorDep.values, color: '00B894' },
+            { nombre: 'Salidas', datos: salidasPorDep.values, color: 'D63031' }
+          ]
+        },
+        {
+          hoja: 'Gráficos', celda: 'B42', tipo: 'bar', titulo: 'Top 10 Productos más Movidos',
+          categorias: topProdArray.map(p => String(p[0]).substring(0, 30)),
+          series: [{ nombre: 'Unidades Movidas', datos: topProdArray.map(p => p[1]), color: '636E72' }]
+        },
+        {
+          hoja: 'Gráficos', celda: 'B62', tipo: 'pie', titulo: 'Movimientos por Tipo de Comprobante',
+          categorias: movPorTipo.labels,
+          series: [{ nombre: 'Movimientos', datos: movPorTipo.values }]
+        }
+      ],
+      pivotes: [
+        {
+          celda: 'A3', nombre: 'TD_Movimientos_Deposito', hojaDatos: 'Control de Stock',
+          encabezados: sheet.columns.map(c => c.header), claves: sheet.columns.map(c => c.key),
+          registros: datosFiltrados, campoFila: 'Depósito',
+          valores: [
+            { header: 'Entrada', clave: 'entrada', func: 'sum' },
+            { header: 'Salida', clave: 'salida', func: 'sum' }
+          ]
+        },
+        {
+          celda: 'E3', nombre: 'TD_Tipos_Comprobante_Stock', hojaDatos: 'Control de Stock',
+          encabezados: sheet.columns.map(c => c.header), claves: sheet.columns.map(c => c.key),
+          registros: datosFiltrados, campoFila: 'Tipo Comp.',
+          valores: [{ header: 'Entrada', clave: 'entrada', func: 'count' }]
+        }
+      ]
+    });
     descargarBlob(blob, 'Stock_Dashboard.xlsx');
   } catch (err) {
     console.error('Error al exportar Excel:', err);

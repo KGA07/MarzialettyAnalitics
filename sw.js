@@ -4,11 +4,12 @@
 // network-only para la API del chat.
 // ============================================
 
-const CACHE = 'marzialetty-v2.4';
+const CACHE = 'marzialetty-v2.5';
 const CDN = [
   'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',
   'https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js',
   'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js',
+  'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js',
   'https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js'
 ];
 
@@ -24,6 +25,7 @@ self.addEventListener('install', (event) => {
         '/js/comun.js',
         '/js/chat-contextos.js',
         '/js/xlsx-worker.js',
+        '/js/exportar-excel.js',
         '/groq-chat.js',
         '/Dashboard/dashboard.js',
         '/Dashboard/data-manager.js',
