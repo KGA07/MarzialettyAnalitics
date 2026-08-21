@@ -517,7 +517,10 @@ function agregarTabla(ws, nombre, filaInicio, columnas, filas, formatos) {
     headerRow: true,
     totalsRow: false,
     style: { theme: 'TableStyleMedium9', showRowStripes: true },
-    columns: columnas.map(c => ({ name: c, filterButton: true })),
+    columns: columnas.map((c, i) => ({
+      name: (c == null || c === '' ? 'Columna ' + (i + 1) : String(c)),
+      filterButton: true
+    })),
     rows: filas.map(f => f.map(v => (v == null ? '' : v)))
   });
   if (formatos) {
