@@ -10,11 +10,12 @@ export default async function handler(req, res) {
     return res.status(500).json({ message: 'GROQ_API_KEY no configurada en el servidor.' });
   }
 
-  // Validación básica del cuerpo para evitar abuso
+  // Validación básica del cuerpo para evitar abuso.
+  // El contexto de datos del usuario puede superar los 4KB, se permite hasta 16KB por mensaje.
   const { messages } = req.body || {};
   if (!Array.isArray(messages) || !messages.length ||
-      messages.length > 20 ||
-      messages.some(m => typeof m?.content !== 'string' || m.content.length > 4000)) {
+      messages.length > 24 ||
+      messages.some(m => typeof m?.content !== 'string' || m.content.length > 16000)) {
     return res.status(400).json({ message: 'Cuerpo de la solicitud inválido.' });
   }
 
@@ -29,8 +30,8 @@ export default async function handler(req, res) {
       },
       body: JSON.stringify({
         model: 'openai/gpt-oss-120b',
-        temperature: 0.7,
-        max_tokens: 1024,
+        temperature: 0.35,
+        max_tokens: 1200,
         messages
       })
     });

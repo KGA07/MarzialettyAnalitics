@@ -217,6 +217,7 @@ const DataManager = (() => {
       tipo: buscarCol(headers, ['tipo'])
     };
     c.total = buscarCol(headers, ['total ($)', 'total $', 'importe total', 'total'], [c.litrosTotales]);
+    c.cliente = buscarCol(headers, ['cliente', 'razon social', 'razon']);
     const faltantes = ['descripcion', 'total', 'fecha'].filter(k => c[k] === -1);
     if (faltantes.length) {
       throw new Error('Columnas de ventas no encontradas: ' + faltantes.join(', '));
