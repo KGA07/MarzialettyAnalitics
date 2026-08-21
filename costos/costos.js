@@ -1,5 +1,5 @@
-// ============================================
-// ANÁLISIS DE COSTOS Y RENTABILIDAD
+﻿// ============================================
+// ANÃLISIS DE COSTOS Y RENTABILIDAD
 // ============================================
 
 let datosVentas = [];
@@ -57,10 +57,10 @@ function cargarArchivoVentas(e) {
       const workbook = XLSX.read(data, { type: 'array', cellDates: true });
       const sheet = workbook.Sheets[workbook.SheetNames[0]];
       datosVentas = XLSX.utils.sheet_to_json(sheet, { defval: '' });
-      showStatus('✅ Archivo de ventas cargado: ' + datosVentas.length + ' registros', 'success');
+      showStatus('âœ… Archivo de ventas cargado: ' + datosVentas.length + ' registros', 'success');
       verificarArchivosCargados();
     } catch (err) {
-      showStatus('❌ Error al cargar ventas: ' + escapeHTML(err.message), 'error');
+      showStatus('âŒ Error al cargar ventas: ' + escapeHTML(err.message), 'error');
     }
   };
   reader.readAsArrayBuffer(file);
@@ -79,24 +79,24 @@ function cargarArchivoCostos(e) {
       const sheet = workbook.Sheets[workbook.SheetNames[0]];
       const costosRaw = XLSX.utils.sheet_to_json(sheet, { defval: '' });
       
-      // Diccionario de costos por código.
-      // Prioridad: última compra -> reposición -> standard (igual que el Dashboard)
+      // Diccionario de costos por cÃ³digo.
+      // Prioridad: Ãºltima compra -> reposiciÃ³n -> standard (igual que el Dashboard)
       datosCostos = {};
       costosRaw.forEach(row => {
-        const codigo = String(row['Código de artículo'] || '').trim();
+        const codigo = String(row['CÃ³digo de artÃ­culo'] || '').trim();
         const precioCosto =
-          parseNumeroAR(row['Importe moneda corriente última compra']) ||
-          parseNumeroAR(row['Importe reposición']) ||
+          parseNumeroAR(row['Importe moneda corriente Ãºltima compra']) ||
+          parseNumeroAR(row['Importe reposiciÃ³n']) ||
           parseNumeroAR(row['Importe moneda corriente costo standard']);
         if (codigo && precioCosto > 0) {
           datosCostos[codigo] = precioCosto;
         }
       });
       
-      showStatus('✅ Archivo de costos cargado: ' + Object.keys(datosCostos).length + ' productos', 'success');
+      showStatus('âœ… Archivo de costos cargado: ' + Object.keys(datosCostos).length + ' productos', 'success');
       verificarArchivosCargados();
     } catch (err) {
-      showStatus('❌ Error al cargar costos: ' + escapeHTML(err.message), 'error');
+      showStatus('âŒ Error al cargar costos: ' + escapeHTML(err.message), 'error');
     }
   };
   reader.readAsArrayBuffer(file);
@@ -110,7 +110,7 @@ function verificarArchivosCargados() {
 
 function procesarDatos() {
   datosCombinados = datosVentas.map(venta => {
-    const codigo = String(venta['Cód. Artículo'] || '').trim();
+    const codigo = String(venta['CÃ³d. ArtÃ­culo'] || '').trim();
     const cantidad = parseNumeroAR(venta['Cantidad']);
     const totalVenta = parseNumeroAR(venta['Total']);
     const precioVentaUnit = cantidad > 0 ? totalVenta / cantidad : 0;
@@ -120,13 +120,13 @@ function procesarDatos() {
     const ganancia = totalVenta - totalCosto;
     const margen = totalVenta > 0 ? (ganancia / totalVenta) * 100 : 0;
     
-    // Conversión de fecha unificada en ../js/comun.js
-    const fecha = parseFechaISO(venta['Fecha de emisión']);
+    // ConversiÃ³n de fecha unificada en ../js/comun.js
+    const fecha = parseFechaISO(venta['Fecha de emisiÃ³n']);
     
     return {
       codigo: codigo,
-      descripcion: venta['Descripción'] || '',
-      clasificacion: venta['Clasificación'] || '',
+      descripcion: venta['DescripciÃ³n'] || '',
+      clasificacion: venta['ClasificaciÃ³n'] || '',
       cantidad: cantidad,
       precioVentaUnit: precioVentaUnit,
       precioCostoUnit: precioCostoUnit,
@@ -134,7 +134,7 @@ function procesarDatos() {
       totalCosto: totalCosto,
       ganancia: ganancia,
       margen: margen,
-      cliente: venta['Razón Social'] || '',
+      cliente: venta['RazÃ³n Social'] || '',
       fecha: fecha
     };
   });
@@ -181,7 +181,7 @@ function filtrarDatos() {
   });
 }
 
-// Cache del último conjunto filtrado: changePage no repite la lógica de filtros
+// Cache del Ãºltimo conjunto filtrado: changePage no repite la lÃ³gica de filtros
 let filtradosActuales = [];
 
 function aplicarFiltros() {
@@ -293,23 +293,23 @@ function renderPagination(totalPages, tbody, totalItems) {
       Mostrando ${totalItems === 0 ? 0 : ((currentPage - 1) * itemsPerPage) + 1} a ${Math.min(currentPage * itemsPerPage, totalItems)} de ${totalItems} registros
     </div>
     <div style="display: flex; gap: 10px; align-items: center;">
-      <button onclick="changePage(-1)" ${currentPage === 1 ? 'disabled' : ''} style="padding: 8px 15px; border-radius: 5px; cursor: pointer; border: 1px solid #ddd; background: ${currentPage === 1 ? '#eee' : '#fff'}; color: ${currentPage === 1 ? '#aaa' : '#2d3436'}; font-weight: 600;">Anterior</button>
-      <span style="font-weight: bold; color: #2d3436; margin: 0 10px;">Página ${currentPage} de ${totalPages || 1}</span>
-      <button onclick="changePage(1)" ${currentPage === totalPages || totalPages === 0 ? 'disabled' : ''} style="padding: 8px 15px; border-radius: 5px; cursor: pointer; border: 1px solid #ddd; background: ${currentPage === totalPages || totalPages === 0 ? '#eee' : '#fff'}; color: ${currentPage === totalPages || totalPages === 0 ? '#aaa' : '#2d3436'}; font-weight: 600;">Siguiente</button>
+      <button onclick="changePage(-1)" ${currentPage === 1 ? 'disabled' : ''} style="padding: 8px 15px; border-radius: 5px; cursor: pointer; border: 1px solid #ddd; background: ${currentPage === 1 ? '#eee' : '#fff'}; color: ${currentPage === 1 ? '#aaa' : TEMA_TXT()}; font-weight: 600;">Anterior</button>
+      <span style="font-weight: bold; color: #2d3436; margin: 0 10px;">PÃ¡gina ${currentPage} de ${totalPages || 1}</span>
+      <button onclick="changePage(1)" ${currentPage === totalPages || totalPages === 0 ? 'disabled' : ''} style="padding: 8px 15px; border-radius: 5px; cursor: pointer; border: 1px solid #ddd; background: ${currentPage === totalPages || totalPages === 0 ? '#eee' : '#fff'}; color: ${currentPage === totalPages || totalPages === 0 ? '#aaa' : TEMA_TXT()}; font-weight: 600;">Siguiente</button>
     </div>
   `;
 }
 
 window.changePage = function(delta) {
   currentPage += delta;
-  // Usa el último conjunto filtrado (sin repetir la lógica de filtros)
+  // Usa el Ãºltimo conjunto filtrado (sin repetir la lÃ³gica de filtros)
   actualizarTabla(filtradosActuales.length ? filtradosActuales : datosCombinados);
 };
 
 // escapeHTML y utilidades ahora viven en ../js/comun.js
 
 function actualizarGraficos(datos) {
-  // Margen por clasificación
+  // Margen por clasificaciÃ³n
   const margenPorClas = calcularPromedioPorGrupo(datos, 'clasificacion', 'margen');
   renderChart('chartMargenClas', 'bar', {
     labels: margenPorClas.labels,
@@ -327,11 +327,11 @@ function actualizarGraficos(datos) {
     labels: ['Ventas', 'Costos'],
     datasets: [{
       data: [totalVentas, totalCostos],
-      backgroundColor: ['#f1c40f', '#636e72']
+      backgroundColor: ['#f1c40f', TEMA_MUTED()]
     }]
   });
   
-  // Top 10 productos más rentables
+  // Top 10 productos mÃ¡s rentables
   const topRentables = datos
     .filter(d => d.ganancia > 0)
     .sort((a, b) => b.ganancia - a.ganancia)
@@ -345,7 +345,7 @@ function actualizarGraficos(datos) {
     }]
   }, true);
   
-  // Distribución de márgenes
+  // DistribuciÃ³n de mÃ¡rgenes
   const rangosMargen = {
     'Negativo': datos.filter(d => d.margen < 0).length,
     '0-20%': datos.filter(d => d.margen >= 0 && d.margen < 20).length,
@@ -392,10 +392,10 @@ function renderChart(id, type, data, horizontal = false) {
       legend: {
         display: ['doughnut', 'pie'].includes(type),
         position: 'right',
-        labels: { color: '#2d3436', font: { weight: '600' } }
+        labels: { color: TEMA_TXT(), font: { weight: '600' } }
       },
       tooltip: {
-        backgroundColor: '#2d3436',
+        backgroundColor: TEMA_TXT(),
         titleColor: '#f1c40f',
         bodyColor: '#ffffff',
         borderColor: '#f1c40f',
@@ -403,8 +403,8 @@ function renderChart(id, type, data, horizontal = false) {
       }
     },
     scales: ['doughnut', 'pie'].includes(type) ? {} : {
-      x: { display: true, ticks: { color: '#636e72' }, grid: { color: '#dfe6e9' } },
-      y: { beginAtZero: true, ticks: { color: '#636e72' }, grid: { color: '#dfe6e9' } }
+      x: { display: true, ticks: { color: TEMA_MUTED() }, grid: { color: '#dfe6e9' } },
+      y: { beginAtZero: true, ticks: { color: TEMA_MUTED() }, grid: { color: '#dfe6e9' } }
     },
     indexAxis: horizontal ? 'y' : 'x'
   };
@@ -416,12 +416,12 @@ window.exportarExcelDashboard = async function() {
   if (!libreriaLista('ExcelJS')) return;
   try {
     const workbook = new ExcelJS.Workbook();
-    const sheet = workbook.addWorksheet('Análisis Costos');
+    const sheet = workbook.addWorksheet('AnÃ¡lisis Costos');
   
   sheet.columns = [
-    { header: 'Código', key: 'codigo', width: 15 },
+    { header: 'CÃ³digo', key: 'codigo', width: 15 },
     { header: 'Producto', key: 'descripcion', width: 30 },
-    { header: 'Clasificación', key: 'clasificacion', width: 20 },
+    { header: 'ClasificaciÃ³n', key: 'clasificacion', width: 20 },
     { header: 'Cantidad', key: 'cantidad', width: 10 },
     { header: 'Precio Venta Unit.', key: 'precioVentaUnit', width: 15 },
     { header: 'Precio Costo Unit.', key: 'precioCostoUnit', width: 15 },
@@ -461,7 +461,7 @@ window.exportarExcelDashboard = async function() {
     descargarBlob(blob, 'Costos_Dashboard.xlsx');
   } catch (err) {
     console.error('Error al exportar Excel:', err);
-    alert('❌ Error al exportar a Excel: ' + (err && err.message ? err.message : 'desconocido'));
+    alert('âŒ Error al exportar a Excel: ' + (err && err.message ? err.message : 'desconocido'));
   }
 };
 
@@ -500,3 +500,5 @@ window.exportarPDF = function() {
   };
   html2pdf().set(opt).from(element).save();
 };
+// Re-render al cambiar el tema claro/oscuro
+window.addEventListener('tema-cambiado', () => { if (typeof actualizarTodo === 'function') actualizarTodo(); });

@@ -911,7 +911,7 @@ tbody tr:nth-child(even):hover {
 
 .kpi-reporte-grid {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
   gap: 16px;
   margin-bottom: 26px;
 }
@@ -1006,4 +1006,174 @@ tbody tr:nth-child(even):hover {
   font-weight: 600;
   color: #636e72;
   letter-spacing: 0.02em;
+}
+
+/* ============================================
+   B7: COMPARADOR DE PERIODOS
+   ============================================ */
+
+.comparador-card {
+  margin-bottom: 25px;
+}
+
+.comparador-controles {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 14px 0 18px;
+}
+
+.comparador-controles select {
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid #ddd;
+  font-family: inherit;
+  font-weight: 600;
+  min-width: 170px;
+}
+
+.comparador-vs {
+  font-weight: 800;
+  color: #f1c40f;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.comparador-vacio {
+  color: #636e72;
+  font-style: italic;
+}
+
+.comp-tabla {
+  border: 1px solid rgba(45, 52, 54, 0.1);
+  border-radius: 12px;
+  overflow: hidden;
+  margin-bottom: 18px;
+}
+
+.comp-fila {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr 0.9fr;
+  gap: 8px;
+  padding: 11px 16px;
+  align-items: center;
+  border-bottom: 1px solid rgba(45, 52, 54, 0.07);
+}
+
+.comp-fila:last-child { border-bottom: none; }
+
+.comp-fila.comp-head {
+  background: #2d3436;
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.comp-etiqueta { font-weight: 600; }
+.comp-valor { font-weight: 700; font-variant-numeric: tabular-nums; }
+.comp-delta-celda { text-align: right; }
+
+.comp-delta { font-weight: 800; white-space: nowrap; }
+.comp-delta.positivo { color: #00b894; }
+.comp-delta.negativo { color: #d63031; }
+
+.comp-grilla-prod {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+.comp-productos {
+  border-radius: 12px;
+  padding: 14px 18px;
+  border: 1px solid rgba(45, 52, 54, 0.08);
+}
+
+.comp-productos.subida { background: rgba(0, 184, 148, 0.06); }
+.comp-productos.bajada { background: rgba(214, 48, 49, 0.05); }
+
+.comp-productos h5 {
+  margin: 0 0 10px;
+  font-size: 0.9rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.comp-productos ul { list-style: none; margin: 0; padding: 0; }
+
+.comp-productos li {
+  padding: 6px 0;
+  font-size: 0.88rem;
+  border-bottom: 1px dashed rgba(45, 52, 54, 0.08);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.comp-productos li em { color: #8a969c; font-style: normal; font-size: 0.8rem; }
+.comp-productos.subida li strong { color: #00b894; }
+.comp-productos.bajada li strong { color: #d63031; }
+
+/* ============================================
+   B6: PANEL DE CLIENTES
+   ============================================ */
+
+.clientes-panel h4 {
+  margin: 0 0 14px;
+  font-weight: 800;
+}
+
+.clientes-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.cliente-chip {
+  display: inline-block;
+  padding: 7px 13px;
+  border-radius: 20px;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.cliente-chip.total { background: rgba(9, 132, 227, 0.12); color: #0984e3; }
+.cliente-chip.activos { background: rgba(0, 184, 148, 0.12); color: #00a383; }
+.cliente-chip.nuevos { background: rgba(241, 196, 15, 0.18); color: #b58900; }
+.cliente-chip.riesgo { background: rgba(214, 48, 49, 0.12); color: #d63031; }
+.cliente-chip.neutro { background: #eef1f2; color: #636e72; }
+
+.clientes-perdidos h5 {
+  margin: 0 0 8px;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: #b58900;
+}
+
+.clientes-perdidos ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.clientes-perdidos li {
+  padding: 5px 0;
+  font-size: 0.87rem;
+  color: #556066;
+  border-bottom: 1px dashed rgba(45, 52, 54, 0.08);
+}
+
+.clientes-mas { font-size: 0.8rem; color: #8a969c; }
+
+.sin-perdidos { color: #00a383; font-weight: 600; margin: 4px 0; }
+
+@media (max-width: 700px) {
+  .comp-fila { grid-template-columns: 1fr 1fr; row-gap: 4px; }
+  .comp-fila.comp-head span:first-child { display: none; }
 }

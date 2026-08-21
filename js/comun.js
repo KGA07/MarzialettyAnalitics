@@ -174,7 +174,227 @@
     });
   }
 
+  // ============================================
+  // TEMA CLARO / OSCURO (U1)
+  // Persiste en localStorage y emite 'tema-cambiado'
+  // ============================================
+  function aplicarTema(tema) {
+    document.documentElement.dataset.theme = tema;
+    try { localStorage.setItem('ma_tema', tema); } catch (e) { /* modo privado */ }
+  }
+
+  window.temaActual = function () {
+    return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+  };
+
+  // Colores para opciones de Chart.js según el tema activo
+  window.temaGraficos = function () {
+    const oscuro = window.temaActual() === 'dark';
+    return oscuro
+      ? { texto: '#dfe6e9', muted: '#a7b4b9', grid: 'rgba(255,255,255,0.09)' }
+      : { texto: '#2d3436', muted: '#636e72', grid: 'rgba(223, 230, 233, 0.5)' };
+  };
+
+  function alternarTema() {
+    const nuevo = window.temaActual() === 'dark' ? 'light' : 'dark';
+    aplicarTema(nuevo);
+    actualizarIconoTema();
+    window.dispatchEvent(new CustomEvent('tema-cambiado', { detail: { tema: nuevo } }));
+  }
+
+  function actualizarIconoTema() {
+    const btn = document.getElementById('temaToggle');
+    if (!btn) return;
+    const oscuro = window.temaActual() === 'dark';
+    btn.setAttribute('aria-label', oscuro ? 'Activar modo claro' : 'Activar modo oscuro');
+    btn.title = oscuro ? 'Modo claro' : 'Modo oscuro';
+    btn.innerHTML = oscuro
+      ? '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>'
+      : '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
+  }
+
+  function initTema() {
+    // Tema inicial: guardado o preferencia del sistema (aplicado también en <head>)
+    let guardado = null;
+    try { guardado = localStorage.getItem('ma_tema'); } catch (e) { /* noop */ }
+    if (!guardado) {
+      guardado = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)
+        ? 'dark' : 'light';
+    }
+    aplicarTema(guardado);
+
+    // Botón flotante junto al menú (funciona en todas las páginas)
+    const header = document.querySelector('.header-container');
+    if (header && !document.getElementById('temaToggle')) {
+      const btn = document.createElement('button');
+      btn.id = 'temaToggle';
+      btn.className = 'tema-toggle';
+      btn.addEventListener('click', alternarTema);
+      header.insertBefore(btn, header.querySelector('.main-nav'));
+      actualizarIconoTema();
+    }
+  }
+
+  // Aplicar tema lo antes posible (el <head> de cada página también lo hace)
+  aplicarTema((function () {
+    try { return localStorage.getItem('ma_tema'); } catch (e) { return null; }
+  })() || (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+
+  // ============================================
+  // OVERLAY DE CARGA CON PROGRESO (U4)
+  // ============================================
+  let overlayCarga = null;
+
+  function asegurarOverlay() {
+    if (overlayCarga && document.body.contains(overlayCarga)) return overlayCarga;
+    overlayCarga = document.createElement('div');
+    overlayCarga.id = 'overlayCarga';
+    overlayCarga.innerHTML =
+      '<div class="overlay-carga-caja">' +
+      '<div class="overlay-carga-spinner"></div>' +
+      '<div class="overlay-carga-texto">Procesando...</div>' +
+      '<div class="overlay-carga-barra"><div class="overlay-carga-llenado"></div></div>' +
+      '</div>';
+    document.body.appendChild(overlayCarga);
+    return overlayCarga;
+  }
+
+  window.mostrarCarga = function (texto) {
+    const ov = asegurarOverlay();
+    ov.querySelector('.overlay-carga-texto').textContent = texto || 'Procesando...';
+    ov.querySelector('.overlay-carga-llenado').style.width = '0%';
+    ov.classList.add('visible');
+  };
+
+  window.progresoCarga = function (pct, texto) {
+    if (!overlayCarga) return;
+    const llenado = overlayCarga.querySelector('.overlay-carga-llenado');
+    llenado.style.width = Math.max(0, Math.min(100, pct)) + '%';
+    if (texto) overlayCarga.querySelector('.overlay-carga-texto').textContent = texto;
+  };
+
+  window.ocultarCarga = function () {
+    if (overlayCarga) overlayCarga.classList.remove('visible');
+  };
+
+  // ============================================
+  // LECTURA DE EXCEL EN WEB WORKER (U5)
+  // Devuelve { hojas: [{ nombre, aoa }] } usando un worker;
+  // si no hay soporte, cae al hilo principal con XLSX global.
+  // enFase(texto, pct|null) recibe avisos de progreso.
+  // ============================================
+  window.leerExcelGrande = function (file, enFase) {
+    enFase = enFase || function () {};
+    return new Promise((resolve, reject) => {
+      let worker = null;
+      try {
+        worker = new Worker('/js/xlsx-worker.js');
+      } catch (e) {
+        worker = null;
+      }
+
+      file.arrayBuffer().then((buffer) => {
+        if (!worker) {
+          // Respaldo: hilo principal
+          enFase('Leyendo archivo...', null);
+          setTimeout(() => {
+            try {
+              if (typeof XLSX === 'undefined') throw new Error('Librería SheetJS no disponible.');
+              const wb = XLSX.read(new Uint8Array(buffer), { type: 'array', cellDates: true });
+              const hojas = wb.SheetNames.map(nombre => ({
+                nombre,
+                aoa: XLSX.utils.sheet_to_json(wb.Sheets[nombre], { header: 1, raw: true, defval: null })
+              }));
+              resolve({ hojas });
+            } catch (err) { reject(err); }
+          }, 30);
+          return;
+        }
+        enFase('Leyendo "' + file.name + '" en segundo plano...', null);
+        worker.onmessage = (ev) => {
+          worker.terminate();
+          if (ev.data && ev.data.ok) resolve({ hojas: ev.data.hojas });
+          else reject(new Error(ev.data && ev.data.error ? ev.data.error : 'Error desconocido del lector.'));
+        };
+        worker.onerror = (ev) => {
+          worker.terminate();
+          reject(new Error('El lector en segundo plano falló: ' + (ev.message || 'error')));
+        };
+        worker.postMessage({ buffer }, [buffer]);
+      }).catch(reject);
+    });
+  };
+
+  // ============================================
+  // ONBOARDING PRIMERA VISITA (U6)
+  // Modal de 3 pasos; se marca como visto en localStorage.
+  // ============================================
+  const PASOS_ONBOARDING = [
+    {
+      icono: '📁',
+      titulo: '1 · Cargá tus archivos',
+      texto: 'Entrá al módulo Dashboard y arrastrá los exports de Tango: Ventas, Movimientos de Stock y Precios de Costos. El sistema detecta el tipo automáticamente y calcula litros por envase.'
+    },
+    {
+      icono: '📊',
+      titulo: '2 · Explorá tu reporte',
+      texto: 'KPIs, comparativos por sucursal y alertas automáticas se generan solos. Usá los filtros de período y sucursal, y exportá todo a Excel o PDF cuando lo necesites.'
+    },
+    {
+      icono: '💬',
+      titulo: '3 · Preguntale al asistente',
+      texto: 'El botón amarillo abre un chat que conoce tus números cargados: preguntale qué vender, qué reponer o cómo cerró el mes, sin buscar en planillas.'
+    }
+  ];
+
+  function mostrarOnboarding() {
+    let visto = null;
+    try { visto = localStorage.getItem('ma_onboarding_visto'); } catch (e) { /* noop */ }
+    if (visto) return;
+
+    const fondo = document.createElement('div');
+    fondo.id = 'onboardingFondo';
+    let paso = 0;
+
+    function pintar() {
+      const p = PASOS_ONBOARDING[paso];
+      fondo.innerHTML =
+        '<div class="onboarding-caja" role="dialog" aria-modal="true" aria-label="Guía rápida">' +
+        '<button class="onboarding-cerrar" aria-label="Cerrar">&times;</button>' +
+        '<div class="onboarding-icono">' + p.icono + '</div>' +
+        '<h3 class="onboarding-titulo">' + p.titulo + '</h3>' +
+        '<p class="onboarding-texto">' + p.texto + '</p>' +
+        '<div class="onboarding-puntos">' +
+        PASOS_ONBOARDING.map((_, i) => '<span class="' + (i === paso ? 'activo' : '') + '"></span>').join('') +
+        '</div>' +
+        '<div class="onboarding-botones">' +
+        (paso > 0 ? '<button class="btn-onb secundario" data-acc="prev">Anterior</button>' : '') +
+        '<button class="btn-onb primario" data-acc="' + (paso < PASOS_ONBOARDING.length - 1 ? 'next' : 'fin') + '">' +
+        (paso < PASOS_ONBOARDING.length - 1 ? 'Siguiente' : '¡Empecemos!') + '</button>' +
+        '</div></div>';
+    }
+
+    function cerrar() {
+      fondo.remove();
+      try { localStorage.setItem('ma_onboarding_visto', String(Date.now())); } catch (e) { /* noop */ }
+    }
+
+    fondo.addEventListener('click', (e) => {
+      if (e.target === fondo) return cerrar();
+      const acc = e.target.dataset && e.target.dataset.acc;
+      if (e.target.classList.contains('onboarding-cerrar')) return cerrar();
+      if (acc === 'prev') { paso--; pintar(); }
+      else if (acc === 'next') { paso++; pintar(); }
+      else if (acc === 'fin') cerrar();
+    });
+
+    pintar();
+    document.body.appendChild(fondo);
+  }
+
   document.addEventListener('DOMContentLoaded', initMenuMovil);
+  document.addEventListener('DOMContentLoaded', initTema);
+  document.addEventListener('DOMContentLoaded', mostrarOnboarding);
   initServiceWorker();
 
 })();

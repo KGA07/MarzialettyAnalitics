@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script>document.documentElement.dataset.theme=(function(){try{return localStorage.getItem("ma_tema")}catch(e){return null}})()||(window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");</script>
   <meta name="description" content="Portal de Inteligencia Empresarial - Marzialetty Analitic">
   <title>Marzialetty Analitic - Portal de Inteligencia Empresarial</title>
   <meta property="og:title" content="Marzialetty Analitic Â· Portal de Inteligencia Empresarial">
@@ -15,6 +16,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="styles.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="theme.css">
 </head>
 <body>
   <header class="main-header">

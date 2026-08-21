@@ -1,4 +1,4 @@
-let datosOriginales = [];
+﻿let datosOriginales = [];
 let datosFiltrados = [];
 let charts = {};
 
@@ -46,13 +46,13 @@ function handleFile(e) {
       const sheet = workbook.Sheets[workbook.SheetNames[0]];
       const json = XLSX.utils.sheet_to_json(sheet, { defval: '' });
       if (!json.length) {
-        showStatus('❌ El archivo no contiene filas de datos.', 'error');
+        showStatus('âŒ El archivo no contiene filas de datos.', 'error');
         return;
       }
       procesarDatos(json);
-      showStatus(`✅ Archivo cargado exitosamente: ${json.length} registros procesados`, 'success');
+      showStatus(`âœ… Archivo cargado exitosamente: ${json.length} registros procesados`, 'success');
     } catch (err) {
-      showStatus('❌ Error al procesar el archivo: Asegúrese de que el formato sea correcto. ' + escapeHTML(err.message), 'error');
+      showStatus('âŒ Error al procesar el archivo: AsegÃºrese de que el formato sea correcto. ' + escapeHTML(err.message), 'error');
     }
   };
   reader.readAsArrayBuffer(file);
@@ -60,21 +60,21 @@ function handleFile(e) {
 
 function procesarDatos(json) {
   datosOriginales = json.map(row => {
-    const descAdic = parseNumeroAR(row['Descripción Adicional'] || row['Descripcion Adicional']);
+    const descAdic = parseNumeroAR(row['DescripciÃ³n Adicional'] || row['Descripcion Adicional']);
     const cantidad = parseNumeroAR(row['Cantidad']);
     const total = parseNumeroAR(row['Total']);
-    // Conversión de fecha unificada en ../js/comun.js
-    const fecha = parseFechaISO(row['Fecha de emisión'] || row['Fecha de emision']);
+    // ConversiÃ³n de fecha unificada en ../js/comun.js
+    const fecha = parseFechaISO(row['Fecha de emisiÃ³n'] || row['Fecha de emision']);
     
     return {
-      codigo: row['Cód. Artículo'] || row['Cod. Artículo'] || '',
-      descripcion: row['Descripción'] || '',
+      codigo: row['CÃ³d. ArtÃ­culo'] || row['Cod. ArtÃ­culo'] || '',
+      descripcion: row['DescripciÃ³n'] || '',
       descAdicional: descAdic,
       cantidad: cantidad,
       litros: descAdic * cantidad,
       total: total,
-      cliente: row['Razón Social'] || row['Razon Social'] || '',
-      clasificacion: row['Clasificación'] || row['Clasificacion'] || '',
+      cliente: row['RazÃ³n Social'] || row['Razon Social'] || '',
+      clasificacion: row['ClasificaciÃ³n'] || row['Clasificacion'] || '',
       fecha: fecha,
       tipo: row['Tipo de comprobante'] || '',
       nroComprobante: row['Nro. comprobante'] || ''
@@ -135,7 +135,7 @@ function aplicarFiltros() {
   actualizarTodo();
 }
 
-// Expone funciones al scope global si están siendo llamadas desde HTML inline (onclick="...")
+// Expone funciones al scope global si estÃ¡n siendo llamadas desde HTML inline (onclick="...")
 window.resetFiltros = function() {
   ['filterClasificacion','filterCliente','filterTipo','filterFechaDesde','filterFechaHasta','filterBusqueda'].forEach(id => {
     const el = document.getElementById(id);
@@ -223,9 +223,9 @@ function renderPagination(totalPages, tbody) {
       Mostrando ${datosFiltrados.length === 0 ? 0 : ((currentPage - 1) * itemsPerPage) + 1} a ${Math.min(currentPage * itemsPerPage, datosFiltrados.length)} de ${datosFiltrados.length} registros
     </div>
     <div style="display: flex; gap: 10px; align-items: center;">
-      <button onclick="changePage(-1)" ${currentPage === 1 ? 'disabled' : ''} style="padding: 8px 15px; border-radius: 5px; cursor: pointer; border: 1px solid #ddd; background: ${currentPage === 1 ? '#eee' : '#fff'}; color: ${currentPage === 1 ? '#aaa' : '#2d3436'}; font-weight: 600;">Anterior</button>
-      <span style="font-weight: bold; color: #2d3436; margin: 0 10px;">Página ${currentPage} de ${totalPages || 1}</span>
-      <button onclick="changePage(1)" ${currentPage === totalPages || totalPages === 0 ? 'disabled' : ''} style="padding: 8px 15px; border-radius: 5px; cursor: pointer; border: 1px solid #ddd; background: ${currentPage === totalPages || totalPages === 0 ? '#eee' : '#fff'}; color: ${currentPage === totalPages || totalPages === 0 ? '#aaa' : '#2d3436'}; font-weight: 600;">Siguiente</button>
+      <button onclick="changePage(-1)" ${currentPage === 1 ? 'disabled' : ''} style="padding: 8px 15px; border-radius: 5px; cursor: pointer; border: 1px solid #ddd; background: ${currentPage === 1 ? '#eee' : '#fff'}; color: ${currentPage === 1 ? '#aaa' : TEMA_TXT()}; font-weight: 600;">Anterior</button>
+      <span style="font-weight: bold; color: #2d3436; margin: 0 10px;">PÃ¡gina ${currentPage} de ${totalPages || 1}</span>
+      <button onclick="changePage(1)" ${currentPage === totalPages || totalPages === 0 ? 'disabled' : ''} style="padding: 8px 15px; border-radius: 5px; cursor: pointer; border: 1px solid #ddd; background: ${currentPage === totalPages || totalPages === 0 ? '#eee' : '#fff'}; color: ${currentPage === totalPages || totalPages === 0 ? '#aaa' : TEMA_TXT()}; font-weight: 600;">Siguiente</button>
     </div>
   `;
 }
@@ -247,7 +247,7 @@ function actualizarGraficos() {
   const ventasPorClas = agrupar(datosFiltrados, 'clasificacion', 'total');
   renderChart('chartVentas', 'doughnut', {
     labels: ventasPorClas.labels,
-    datasets: [{ data: ventasPorClas.values, backgroundColor: ['#2d3436','#636e72','#f1c40f','#e6b800','#b2bec3','#dfe6e9'], borderColor: '#ffffff', borderWidth: 2 }]
+    datasets: [{ data: ventasPorClas.values, backgroundColor: [TEMA_TXT(),TEMA_MUTED(),'#f1c40f','#e6b800','#b2bec3','#dfe6e9'], borderColor: '#ffffff', borderWidth: 2 }]
   });
 
   const topClientes = agrupar(datosFiltrados, 'cliente', 'litros', 10);
@@ -259,19 +259,19 @@ function actualizarGraficos() {
   const ventasFecha = agrupar(datosFiltrados, 'fecha', 'total');
   renderChart('chartFechas', 'line', {
     labels: ventasFecha.labels,
-    datasets: [{ label: 'Ventas ($)', data: ventasFecha.values, borderColor: '#2d3436', backgroundColor: 'rgba(241, 196, 15, 0.2)', fill: true, tension: 0.3, pointBackgroundColor: '#f1c40f', pointBorderColor: '#2d3436', pointRadius: 5 }]
+    datasets: [{ label: 'Ventas ($)', data: ventasFecha.values, borderColor: TEMA_TXT(), backgroundColor: 'rgba(241, 196, 15, 0.2)', fill: true, tension: 0.3, pointBackgroundColor: '#f1c40f', pointBorderColor: TEMA_TXT(), pointRadius: 5 }]
   });
 
   const topProductos = agrupar(datosFiltrados, 'descripcion', 'litros', 10);
   renderChart('chartProductos', 'bar', {
     labels: topProductos.labels.map(l => l.substring(0, 30)),
-    datasets: [{ label: 'Litros', data: topProductos.values, backgroundColor: '#636e72', borderColor: '#2d3436', borderWidth: 2 }]
+    datasets: [{ label: 'Litros', data: topProductos.values, backgroundColor: TEMA_MUTED(), borderColor: TEMA_TXT(), borderWidth: 2 }]
   }, true);
 
   const porTipo = agrupar(datosFiltrados, 'tipo', 'total');
   renderChart('chartTipos', 'pie', {
     labels: porTipo.labels,
-    datasets: [{ data: porTipo.values, backgroundColor: ['#f1c40f', '#2d3436', '#636e72', '#b2bec3'], borderColor: '#ffffff', borderWidth: 2 }]
+    datasets: [{ data: porTipo.values, backgroundColor: ['#f1c40f', TEMA_TXT(), TEMA_MUTED(), '#b2bec3'], borderColor: '#ffffff', borderWidth: 2 }]
   });
 }
 
@@ -299,10 +299,10 @@ function renderChart(id, tipo, data, horizontal = false) {
       legend: { 
         display: ['doughnut','pie'].includes(tipo), 
         position: 'right',
-        labels: { color: '#2d3436', font: { weight: '600' } }
+        labels: { color: TEMA_TXT(), font: { weight: '600' } }
       },
       tooltip: { 
-        backgroundColor: '#2d3436',
+        backgroundColor: TEMA_TXT(),
         titleColor: '#f1c40f',
         bodyColor: '#ffffff',
         borderColor: '#f1c40f',
@@ -315,13 +315,13 @@ function renderChart(id, tipo, data, horizontal = false) {
     scales: ['doughnut','pie'].includes(tipo) ? {} : {
       x: { 
         display: true,
-        ticks: { color: '#636e72' },
+        ticks: { color: TEMA_MUTED() },
         grid: { color: '#dfe6e9' }
       },
       y: { 
         beginAtZero: true, 
         ticks: { 
-          color: '#636e72',
+          color: TEMA_MUTED(),
           callback: v => v.toLocaleString('es-AR') 
         },
         grid: { color: '#dfe6e9' }
@@ -340,31 +340,31 @@ window.exportarExcelDashboard = async function() {
   
   // Agregar datos
   sheet.columns = [
-    { header: 'Código', key: 'codigo', width: 15 },
-    { header: 'Descripción', key: 'descripcion', width: 30 },
+    { header: 'CÃ³digo', key: 'codigo', width: 15 },
+    { header: 'DescripciÃ³n', key: 'descripcion', width: 30 },
     { header: 'Litros/Unidad', key: 'descAdicional', width: 15 },
     { header: 'Cantidad', key: 'cantidad', width: 10 },
     { header: 'Litros Totales', key: 'litros', width: 15 },
     { header: 'Total ($)', key: 'total', width: 15 },
     { header: 'Cliente', key: 'cliente', width: 25 },
-    { header: 'Clasificación', key: 'clasificacion', width: 20 },
+    { header: 'ClasificaciÃ³n', key: 'clasificacion', width: 20 },
     { header: 'Fecha', key: 'fecha', width: 15 },
     { header: 'Tipo', key: 'tipo', width: 10 }
   ];
   
   sheet.addRows(datosFiltrados);
   
-  // Configurar estilos básicos
+  // Configurar estilos bÃ¡sicos
   sheet.getRow(1).font = { bold: true };
   sheet.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFf1c40f' } };
   
-  // Crear hoja de Dashboard para los gráficos
+  // Crear hoja de Dashboard para los grÃ¡ficos
   const dashSheet = workbook.addWorksheet('Dashboard');
   dashSheet.getColumn('A').width = 2;
   
   let currentImageRow = 2;
   
-  // Agregar gráficos
+  // Agregar grÃ¡ficos
   const chartIds = ['chartClasificacion', 'chartVentas', 'chartClientes', 'chartFechas', 'chartProductos', 'chartTipos'];
   
   for (let id of chartIds) {
@@ -388,7 +388,7 @@ window.exportarExcelDashboard = async function() {
     descargarBlob(blob, 'Ventas_Dashboard.xlsx');
   } catch (err) {
     console.error('Error al exportar Excel:', err);
-    alert('❌ Error al exportar a Excel: ' + (err && err.message ? err.message : 'desconocido'));
+    alert('âŒ Error al exportar a Excel: ' + (err && err.message ? err.message : 'desconocido'));
   }
 };
 
@@ -401,7 +401,7 @@ window.exportarPDF = function() {
   kpis.style.display = 'grid';
   element.appendChild(kpis);
   
-  // Clonar Gráficos (necesitamos las imágenes ya que los canvas no se clonan bien con HTML2PDF sin configuración extra)
+  // Clonar GrÃ¡ficos (necesitamos las imÃ¡genes ya que los canvas no se clonan bien con HTML2PDF sin configuraciÃ³n extra)
   const chartsGrid = document.createElement('div');
   chartsGrid.style.display = 'grid';
   chartsGrid.style.gridTemplateColumns = 'repeat(2, 1fr)';
@@ -430,3 +430,5 @@ window.exportarPDF = function() {
   
   html2pdf().set(opt).from(element).save();
 };
+// Re-render al cambiar el tema claro/oscuro
+window.addEventListener('tema-cambiado', () => { if (typeof actualizarTodo === 'function') actualizarTodo(); });

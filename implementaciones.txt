@@ -1,0 +1,318 @@
+================================================================================
+    IMPLEMENTACIONES - MARZIALETTY ANALITIC
+    Análisis completo del sistema y mejoras propuestas
+================================================================================
+Fecha: 21 de agosto de 2026
+Versión actual: v2.2 - desplegada en https://marzialetty-analitics-eta.vercel.app
+Stack: HTML/CSS/JS vanilla + Chart.js + SheetJS + Groq IA + Vercel
+
+--------------------------------------------------------------------------------
+1. ESTADO ACTUAL - LO QUE YA FUNCIONA
+--------------------------------------------------------------------------------
+
+[OK] Dashboard integral estilo reporte ejecutivo (banner, 5 KPIs, 6 gráficos,
+     tabla comparativa por sucursal, alertas automáticas)
+[OK] Módulo Ventas: filtros (mes/clasificación/búsqueda), KPIs, gráfico mensual,
+     top productos/clientes, paginación, export Excel
+[OK] Módulo Costos: márgenes por producto, comparativo costo-venta, export
+[OK] Módulo Stock: movimientos por depósito, saldos, export
+[OK] Chat IA conectado a los datos reales de cada página (contexto automático,
+     historial de conversación, prohibido inventar cifras)
+[OK] Selector de sucursal al cargar archivos (Las Heras / Pico Truncado / Ambas)
+[OK] Cálculo de litros desde la descripción del envase (1L, 4L, 20Kg, 1/4L...)
+[OK] Modo demo con datos de ejemplo realistas
+[OK] PWA básica (service worker + manifest), headers de seguridad, API key
+     protegida en variables de entorno de Vercel
+
+--------------------------------------------------------------------------------
+2. MEJORAS CRÍTICAS - ARREGLAR PRIMERO
+--------------------------------------------------------------------------------
+
+C1. LA SEGUNDA CARGA DE ARCHIVOS REEMPLAZA LOS DATOS ANTERIORES
+    Problema: si cargás el archivo de Ventas de Las Heras y después el de Pico
+    Truncado, el segundo BORRA al primero (data-manager.js línea 465:
+    state[tipo] = filas). Hoy solo se puede trabajar con UN archivo por tipo.
+    Solución: acumular archivos en vez de reemplazar (state[tipo].push(...filas)),
+    mostrar lista de "archivos cargados" con botón quitar individual, y avisar
+    cuando se detecten filas duplicadas (mismo comprobante).
+    Esfuerzo: MEDIO | Impacto: ALTO - habilita el flujo real de trabajo mensual.
+
+C2. LAS SUCURSALES ESTÁN ESCRITAS EN EL CÓDIGO, NO EN config.json
+    Problema: los nombres de depósitos ('02'=Las Heras, '04'=Pico Truncado) están
+    hardcodeados en data-manager.js. Si mañana abren otra sucursal o cambia un
+    código de depósito, hay que tocar código y redesplegar.
+    Solución: agregar sección "sucursales" a config.json (mapaDepositos, lista,
+    colores) y que data-manager la lea al iniciar.
+    Esfuerzo: BAJO | Impacto: MEDIO - configuración sin programar.
+
+C3. SERVICE WORKER DESACTUALIZADO
+    Problema: sw.js no precachea js/chat-contextos.js ni Dashboard/dashboard.js;
+    el cache 'marzialetty-v2.2' hay que versionarlo a mano en cada deploy.
+    Solución: agregar los archivos nuevos al CACHE y adoptar versión automática
+    (hash del build o fecha). Sin esto, celulares viejos pueden quedar con
+    versiones mezcladas.
+    Esfuerzo: BAJO | Impacto: MEDIO - evita bugs raros en móviles.
+
+--------------------------------------------------------------------------------
+3. ANÁLISIS Y BUSINESS INTELLIGENCE - NUEVOS INDICADORES
+--------------------------------------------------------------------------------
+
+B1. VARIACIÓN INTERANUAL REAL (2025 vs 2026)
+    Hoy el KPI "+25,85% vs 2025" aparece como "sin datos" porque no hay archivos
+    de 2025. Permitir cargar archivos de años anteriores (el selector de período
+    ya detecta año/mes automáticamente) y activar el comparativo que ya está
+    programado. El admin lo pidió explícitamente en su Excel.
+    Esfuerzo: BAJO (la lógica existe, falta UI para cargar histórico).
+
+B2. DÍAS DE COBERTURA DE STOCK (rotación)
+    Fórmula: saldo actual ÷ venta promedio diaria del período = días que alcanza
+    la mercadería. Es EL indicador de reposición de una pinturería: menos de 15
+    días = pedir urgente; más de 90 = capital dormido.
+    Ubicación: módulo Stock + alerta en dashboard ("X productos con menos de 15
+    días de cobertura").
+    Esfuerzo: MEDIO | Impacto: ALTO para compras.
+
+B3. PRECIO MEDIO POR LITRO
+    Ya se calcula litros y pesos: falta mostrar $/litro promedio por producto,
+    clasificación y mes. Permite detectar productos vendidos "a pérdida" o con
+    descuentos excesivos, y comparar marcas propias.
+    Esfuerzo: BAJO | Impacto: MEDIO.
+
+B4. METAS MENSUALES Y % DE CUMPLIMIENTO
+    Cargar una meta de facturación por mes (pantalla simple o campo en
+    config.json) y mostrar avance: barra de progreso en el dashboard + "% de
+    cumplimiento" en el chat. El admin preguntó esto dos veces al chat.
+    Esfuerzo: BAJO-MEDIO | Impacto: ALTO para gestión.
+
+B5. ANÁLISIS ABC (Pareto) DE PRODUCTOS
+    Clasificar el catálogo: A = 20% de productos que generan 80% de la venta,
+    B y C el resto. Ayuda a decidir qué controlar de cerca y qué puede faltar
+    sin drama. Gráfico de Pareto incluido.
+    Esfuerzo: MEDIO | Impacto: MEDIO.
+
+B6. ANÁLISIS DE CLIENTES (recencia, frecuencia, monto)
+    Con Razón Social ya parseada: ranking de clientes, clientes nuevos vs
+    repetidores, clientes que dejaron de comprar (estaban en el período anterior
+    y no en el actual). Ideal para cobranzas y fidelización.
+    Esfuerzo: MEDIO | Impacto: ALTO comercial.
+
+B7. COMPARADOR DE PERÍODOS LIBRE
+    Selector "mes A vs mes B" (ej: julio vs marzo) con delta por producto y
+    clasificación. Hoy solo se ve el acumulado filtrado.
+    Esfuerzo: MEDIO | Impacto: MEDIO.
+
+B8. ALERTAS INTELIGENTES ADICIONALES
+    Sumar a las actuales: productos con venta caída >30% vs mes previo, stock
+    en 0 de productos con venta activa, compras que crecen más rápido que
+    ventas (riesgo de sobre-stock), concentración de venta en pocos clientes.
+    Esfuerzo: BAJO c/u | Impacto: ALTO - es el valor diferencial del portal.
+
+--------------------------------------------------------------------------------
+4. CHAT IA - MEJORAS
+--------------------------------------------------------------------------------
+
+A1. PREGUNTAS SUGERIDAS (CHIPS)
+    Botones bajo el input con las 4-5 preguntas típicas ("¿Qué sucursal vende
+    más?", "¿Qué productos hay que reponer?", "¿Cómo cerró el mes?"). Un clic y
+    envía. Reduce la barrera de entrada para usuarios no técnicos.
+    Esfuerzo: MUY BAJO | Impacto: ALTO en adopción.
+
+A2. EXPORTAR CONVERSACIÓN
+    Botón para copiar el chat como texto (para pegar en WhatsApp al admin) o
+    descargarlo. Útil para llevar el análisis a reuniones.
+    Esfuerzo: BAJO.
+
+A3. RESPUESTAS EN STREAMING
+    Mostrar la respuesta palabra por palabra (como ChatGPT) en vez de esperar
+    la respuesta completa. La API de Groq soporta stream: true.
+    Esfuerzo: MEDIO | Impacto: percepción de velocidad.
+
+A4. PROTECCIÓN DE COSTOS / RATE LIMIT
+    El endpoint /api/chat es público: cualquiera que encuentre la URL puede
+    consumir la cuota gratuita de Groq. Agregar límite simple por IP
+    (ej: 20 mensajes/hora, guardado en memoria de la serverless function o
+    Upstash Redis gratis).
+    Esfuerzo: BAJO-MEDIO | Impacto: protege el servicio.
+
+--------------------------------------------------------------------------------
+5. UX / INTERFAZ
+--------------------------------------------------------------------------------
+
+U1. MODO CLARO / OSCURO CON TOQUE
+    El tema oscuro está fijo en CSS. Agregar toggle sol/luna que guarde la
+    preferencia, con paleta clara equivalente (variables CSS ya preparan esto).
+    Esfuerzo: MEDIO.
+
+U2. EXPORTAR PDF DEL REPORTE EJECUTIVO
+    Botón "Descargar PDF" en el dashboard que genere el reporte completo
+    (KPIs + gráficos + tabla) con html2pdf/jsPDF para imprimir o enviar por
+    WhatsApp al dueño. Los otros módulos ya usan html2pdf.
+    Esfuerzo: BAJO-MEDIO | Impacto: ALTO - es el entregable del reporte.
+
+U3. RECORDAR FILTROS Y ÚLTIMA SESIÓN
+    Guardar en localStorage los filtros elegidos por módulo y restaurarlos al
+    volver. También "continuar donde quedaste" (última página visitada).
+    Esfuerzo: BAJO.
+
+U4. INDICADOR DE PROCESO AL CARGAR ARCHIVOS GRANDES
+    Barra de progreso real durante la lectura del Excel (SheetJS da eventos) y
+    aviso de cuántas filas se leyeron. Evita la sensación de "se colgó".
+    Esfuerzo: BAJO.
+
+U5. WEB WORKER PARA ARCHIVOS ENORMES
+    Parsear el Excel en un hilo separado para que la página no se congele con
+    archivos de decenas de miles de filas.
+    Esfuerzo: MEDIO-ALTO | Solo necesario si los archivos crecen mucho.
+
+U6. ONBOARDING PRIMERA VISITA
+    Tour de 3 pasos la primera vez: "1) Cargá tus archivos acá, 2) mirá el
+    reporte, 3) preguntale al asistente". Guardar flag "ya visto".
+    Esfuerzo: BAJO | Impacto: adopción.
+
+U7. ACCESIBILIDAD
+    aria-live en los mensajes de estado (lectores de pantalla), labels en todos
+    los selects, foco visible, contraste AA en textos grises sobre fondo oscuro,
+    navegación completa por teclado.
+    Esfuerzo: BAJO-MEDIO.
+
+U8. AJUSTES MOBILE FINOS
+    Tablas con scroll horizontal + primera columna fija, gráficos con altura
+    adaptativa, menú hamburguesa ya existe pero revisar solapamientos del chat
+    flotante con contenido en pantallas chicas.
+    Esfuerzo: BAJO.
+
+--------------------------------------------------------------------------------
+6. DATOS Y PERSISTENCIA
+--------------------------------------------------------------------------------
+
+D1. INDEXEDDB EN LUGAR DE LOCALSTORAGE
+    localStorage vence a los ~5MB: con varios meses de ventas + stock se llena
+    (hoy avisa con alerta de cuota). IndexedDB guarda cientos de MB en el mismo
+    navegador, sin servidor. Migración transparente con fallback.
+    Esfuerzo: MEDIO | Impacto: ALTO - elimina el techo de datos.
+
+D2. BACKUP / RESTAURACIÓN COMPLETA
+    Botón "Exportar respaldo" (descarga un JSON con todo lo cargado) e
+    "Importar respaldo". Permite pasar los datos a otra PC, compartir la carga
+    entre sucursales o recuperar tras borrar caché.
+    Esfuerzo: BAJO | Impacto: ALTO tranquilidad.
+
+D3. SNAPSHOTOS HISTÓRICOS (CIERRE DE MES)
+    Botón "Cerrar mes": congela el reporte del período como snapshot consultable
+    después, aunque cambien los archivos. Historial de cierres con mini-resumen.
+    Esfuerzo: MEDIO | Impacto: MEDIO-ALTO.
+
+D4. VALIDACIÓN Y DEDUPLICACIÓN DE ARCHIVOS
+    Al cargar: detectar si el archivo ya fue cargado (mismo nombre+período),
+    avisar filas duplicadas por número de comprobante, y mostrar vista previa
+    de las primeras filas antes de confirmar.
+    Esfuerzo: MEDIO.
+
+D5. CARGA DESDE OTRAS FUENTES
+    Pegar URL de Google Sheets pública (export ?format=xlsx ya sirve), o en el
+    futuro conexión directa a Tango/Gestión (requiere API del ERP).
+    Esfuerzo: BAJO (Sheets) / ALTO (ERP).
+
+--------------------------------------------------------------------------------
+7. SEGURIDAD
+--------------------------------------------------------------------------------
+
+S1. AUTENTICACIÓN - IMPORTANTE
+    El sitio es PÚBLICO: cualquiera con el link ve los números del negocio y
+    usa el chat (gasta tu cuota de IA). Opciones de menor a mayor esfuerzo:
+      a) Protección con password de Vercel (Deployment Protection) - 5 minutos,
+         ideal mientras sea uso interno.
+      b) Login simple con contraseña única en el frontend + verificación en la
+         API del chat (no blindado pero disuade).
+      c) Usuarios reales con Vercel Auth / Clerk (gratis hasta cierto uso).
+    Recomendación: (a) YA, y (c) si va a haber varios usuarios.
+    Esfuerzo: BAJO (a) | Impacto: CRÍTICO.
+
+S2. HEADERS CSP COMPLETOS
+    vercel.json ya manda X-Frame-Options, HSTS, etc. Falta Content-Security-Policy
+    que restrinja de dónde se cargan scripts (self + CDNs específicos). Mitiga
+    XSS residual.
+    Esfuerzo: BAJO.
+
+S3. CIFRADO LOCAL OPCIONAL
+    Si los datos quedan en el navegador compartido de la sucursal, cifrar el
+    storage con una clave local (Web Crypto). Solo tiene sentido si hay riesgo
+    real de acceso físico a esas PCs.
+    Esfuerzo: ALTO | Prioridad baja.
+
+--------------------------------------------------------------------------------
+8. INFRAESTRUCTURA Y CALIDAD
+--------------------------------------------------------------------------------
+
+I1. TESTS AUTOMATIZADOS
+    Playwright (gratis): script que abre cada página, carga un Excel de prueba,
+    verifica KPIs esperados y prueba el chat mockeando la API. Evita romper
+    cosas al cambiar código (ya pasó 2 veces en este proyecto).
+    Esfuerzo: MEDIO-ALTO | Impacto: ALTO a largo plazo.
+
+I2. CI/CD CON GITHUB ACTIONS
+    Workflow que en cada push corra node --check en todos los JS y valide los
+    HTML, antes de que Vercel despliegue. Gratis para repos públicos.
+    Esfuerzo: BAJO.
+
+I3. MONITOREO DE ERRORES
+    Sentry free tier: captura errores JS de los usuarios reales con detalle
+    (línea, navegador, pasos previos) en vez de enterarse por reclamo.
+    Esfuerzo: BAJO.
+
+I4. ANALYTICS PRIVADO
+    Saber qué módulos se usan y desde dónde (Plausible self-host o Umami),
+    sin cookies ni Google. Informa qué vale la pena mejorar primero.
+    Esfuerzo: BAJO-MEDIO.
+
+I5. SEO Y COMPARTIR
+    sitemap.xml, robots.txt, meta Open Graph (título + imagen del logo) para
+    que al compartir el link por WhatsApp se vea la tarjeta bonita.
+    Esfuerzo: MUY BAJO.
+
+I6. PWA INSTALABLE COMPLETA
+    Ya hay manifest + SW. Falta íconos en todos los tamaños (192/512 maskable),
+    pantalla splash y prompt "Instalar app" en el celular para usarla como app
+    nativa offline.
+    Esfuerzo: BAJO.
+
+--------------------------------------------------------------------------------
+9. ROADMAP RECOMENDADO - ORDEN SUGERIDO
+--------------------------------------------------------------------------------
+
+FASE 1 - ESTA SEMANA (estabiliza y protege)
+  [ ] S1a Activar Deployment Protection de Vercel (5 min, password)
+  [ ] C1  Carga acumulativa de archivos + lista de archivos cargados
+  [ ] C3  Actualizar service worker (cache v2.3 + archivos nuevos)
+  [ ] A1  Chips de preguntas sugeridas en el chat
+  [ ] U2  Exportar PDF del reporte ejecutivo
+  [ ] I5  Meta OG + robots.txt (tarjeta de WhatsApp)
+
+FASE 2 - PRÓXIMAS 2 SEMANAS (valor analítico)
+  [ ] B1  Cargar 2025 y activar variación interanual
+  [ ] B2  Días de cobertura de stock + alerta de reposición
+  [ ] B4  Metas mensuales y % cumplimiento
+  [ ] D2  Backup/restauración JSON
+  [ ] A4  Rate limit del chat
+  [ ] C2  Sucursales a config.json
+
+FASE 3 - MES SIGUIENTE (crecimiento)
+  [ ] D1  Migración a IndexedDB
+  [ ] B6  Análisis de clientes (nuevos / perdidos / top)
+  [ ] B8  Resto de alertas inteligentes
+  [ ] U1  Modo claro/oscuro
+  [ ] D3  Snapshots de cierre de mes
+  [ ] I2  CI con validaciones automáticas
+
+FASE 4 - CUANDO HAYA USO MASIVO
+  [ ] S1c Usuarios reales (si acceden varias personas)
+  [ ] I1  Tests automatizados Playwright
+  [ ] I3  Sentry + I4 Analytics
+  [ ] A3  Streaming del chat
+  [ ] D5  Integración directa con el ERP
+
+NOTA FINAL: las mejoras B2 (cobertura de stock), B4 (metas) y U2 (PDF) son las
+que más impacto directo tienen en la operación diaria de la pinturería según lo
+que el administrador viene consultando al chat.
+
+================================================================================

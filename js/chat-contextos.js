@@ -66,10 +66,38 @@
     lineas.push('- Compras: ' + n(k.comprasLitros) + ' Lts' +
       (k.comprasPesos != null ? ' por ' + pesos(k.comprasPesos) : ''));
 
-    const mb = mod.kpis;
-    if (mb.margenPct != null) {
-      lineas.push('- Margen bruto: ' + pct(mb.margenPct) +
-        ' (ganancia bruta aprox ' + pesos(mb.ventas * mb.margenPct / 100) + ')');
+    if (k.margenPct != null) {
+      lineas.push('- Margen bruto: ' + pct(k.margenPct) +
+        ' (ganancia bruta aprox ' + pesos(k.ventasTotales * k.margenPct / 100) + ')');
+    }
+
+    // Cobertura de stock (días de venta que alcanza el stock)
+    if (k.cobertura && k.cobertura.dias != null) {
+      let lineaCob = '- Cobertura de stock: ' + k.cobertura.dias + ' días de venta';
+      if (k.cobertura.urgentes.length) {
+        lineaCob += '. REPOSICIÓN URGENTE (menos de ' + k.cobertura.umbralReposicion + ' días): ' +
+          k.cobertura.urgentes.slice(0, 3).map(c =>
+            truncar(c.descripcion, 24) + ' (' + c.coberturaDias + ' días)').join('; ');
+      }
+      lineas.push(lineaCob);
+    }
+
+    // Análisis de clientes
+    const cl = rep.clientes;
+    if (cl && cl.disponible) {
+      lineas.push('\nCLIENTES: ' + cl.totalClientes + ' en total, ' +
+        cl.activosUltimoMes + ' activos en ' + (cl.ultimoMes || 'el último mes') +
+        (cl.nuevos ? ', +' + cl.nuevos + ' nuevos' : '') +
+        (cl.concentracionPct > 40 ? '. ATENCIÓN: concentración del ' + cl.concentracionPct + '% en un cliente' : ''));
+      if (cl.top && cl.top.length) {
+        lineas.push('TOP CLIENTES: ' + cl.top.slice(0, 5)
+          .map(c => truncar(c.nombre, 20) + ': ' + pesos(c.total)).join(' | '));
+      }
+      if (cl.perdidos && cl.perdidos.length) {
+        lineas.push('DEJARON DE COMPRAR en ' + (cl.ultimoMes || '') + ': ' +
+          cl.perdidos.slice(0, 4).map(p => truncar(p.nombre, 22)).join(', ') +
+          (cl.perdidos.length > 4 ? ' y ' + (cl.perdidos.length - 4) + ' más' : ''));
+      }
     }
 
     // Por sucursal

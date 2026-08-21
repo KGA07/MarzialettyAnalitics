@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script>document.documentElement.dataset.theme=(function(){try{return localStorage.getItem("ma_tema")}catch(e){return null}})()||(window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");</script>
   <meta name="description" content="Dashboard de Ventas, Compras y Stock con carga de archivos propia">
   <meta property="og:title" content="Dashboard Integral Â· Marzialetty Analitic">
   <meta property="og:description" content="Ventas + Compras + Stock en un solo tablero: KPIs, comparativos y exportaciÃ³n a Excel con grÃ¡ficos incluidos.">
@@ -20,6 +21,8 @@
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js"></script>
+  <link rel="stylesheet" href="../theme.css">
 </head>
 <body>
   <!-- HEADER GLOBAL -->
@@ -75,6 +78,13 @@
             <line x1="12" y1="15" x2="12" y2="3"></line>
           </svg>
           Exportar Dashboard a Excel
+        </button>
+        <button class="btn btn-secondary" id="btnPDF">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+          </svg>
+          Descargar PDF
         </button>
         <button class="btn btn-secondary" id="btnImprimir">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -196,9 +206,15 @@
       </div>
       <div class="kpi-reporte-card">
         <div class="kpi-reporte-label">COMPRAS REALIZADAS</div>
-        <div class="kpi-reporte-sub" id="krpComprasSub">â€” litros comprados</div>
-        <div class="kpi-reporte-valor" id="krpCompras">â€”</div>
+        <div class="kpi-reporte-sub" id="krpComprasSub">— litros comprados</div>
+        <div class="kpi-reporte-valor" id="krpCompras">—</div>
       </div>
+      <div class="kpi-reporte-card">
+        <div class="kpi-reporte-label">COBERTURA DE STOCK</div>
+        <div class="kpi-reporte-sub" id="krpCoberturaSub">Días de venta que alcanza el stock</div>
+        <div class="kpi-reporte-valor" id="krpCobertura">—</div>
+      </div>
+    </div>
     </div>
 
     <div class="kpi-grid" id="kpiSection">
@@ -371,6 +387,42 @@
         </div>
       </div>
     </div>
+    </div>
+
+    <!-- B7: COMPARADOR DE PERÍODOS LIBRE -->
+    <div class="card comparador-card" id="seccionComparador">
+      <div class="section-title">
+        <span class="icon">⚖️</span>
+        Comparar Períodos
+      </div>
+      <div class="comparador-controles">
+        <select id="selMesA" aria-label="Primer mes a comparar"></select>
+        <span class="comparador-vs">vs</span>
+        <select id="selMesB" aria-label="Segundo mes a comparar"></select>
+        <button class="btn btn-primary btn-sm" id="btnComparar">Comparar</button>
+      </div>
+      <div id="resultadoComparacion"></div>
+    </div>
+
+    <!-- B6: ANÁLISIS DE CLIENTES -->
+    <div id="seccionClientes">
+      <div class="charts-grid">
+        <div class="chart-card">
+          <div class="chart-header">
+            <h3>👥 Top Clientes por Facturación
+              <span class="chart-sub" id="subClientesTop">Del período filtrado</span>
+            </h3>
+          </div>
+          <div class="chart-container">
+            <canvas id="chartTopClientes"></canvas>
+          </div>
+        </div>
+        <div class="card clientes-panel">
+          <h4 class="clientes-titulo">Resumen de Cartera</h4>
+          <div class="clientes-chips" id="chipsClientes"></div>
+          <div class="clientes-perdidos" id="listaPerdidos"></div>
+        </div>
+      </div>
     </div>
 
     <!-- TABLA DETALLADA -->

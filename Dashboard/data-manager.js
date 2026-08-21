@@ -42,6 +42,7 @@ const DataManager = (() => {
     movimientos: [],
     costos: {},
     meta: { ventas: null, movimientos: null, costos: null },
+    archivos: { ventas: [], movimientos: [], costos: [] },
     modo: 'demo',
     avisoCuota: false
   };
@@ -93,6 +94,11 @@ const DataManager = (() => {
   function mesKey(d) {
     if (!d) return null;
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  }
+
+  function fechaClave(d) {
+    if (!d) return null;
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   }
 
   function etiquetaMes(key) {
@@ -226,6 +232,9 @@ const DataManager = (() => {
     for (let i = filaCab + 1; i < aoa.length; i++) {
       const r = aoa[i];
       if (!r || r.every(x => x == null || String(x).trim() === '')) continue;
+      // Descartar filas de totales que agregan algunos exports de Tango
+      const codCelda = c.codigo !== -1 ? String(r[c.codigo] ?? '').trim() : '';
+      if (codCelda.toLowerCase() === 'total') continue;
       const f = fecha(c.fecha !== -1 ? r[c.fecha] : null);
       const descripcion = c.descripcion !== -1 ? String(r[c.descripcion] ?? '').trim() : '(sin nombre)';
       const luCol = c.litrosUnidad !== -1 ? num(r[c.litrosUnidad]) : 0;
@@ -376,30 +385,49 @@ const DataManager = (() => {
 
   async function cargarArchivo(file, etiquetas) {
     etiquetas = etiquetas || {};
-    const buffer = await file.arrayBuffer();
     const nombre = file.name.toLowerCase();
     let aoa, origenHoja = null;
 
     if (nombre.endsWith('.csv') || nombre.endsWith('.txt')) {
+      const buffer = await file.arrayBuffer();
       aoa = csvAAoa(decodificarTexto(buffer));
     } else if (nombre.endsWith('.xlsx') || nombre.endsWith('.xls')) {
-      if (typeof XLSX === 'undefined') {
-        throw new Error('La librería SheetJS no está cargada (revisá tu conexión a internet).');
+      let hojas = null;
+      if (typeof window !== 'undefined' && typeof window.leerExcelGrande === 'function') {
+        // WEB WORKER + overlay de progreso (no congela la página)
+        window.mostrarCarga && window.mostrarCarga('Preparando lectura de "' + file.name + '"...');
+        try {
+          const res = await window.leerExcelGrande(file, (texto) => {
+            window.mostrarCarga && window.mostrarCarga(texto);
+          });
+          hojas = res.hojas;
+        } finally {
+          window.ocultarCarga && window.ocultarCarga();
+        }
+      } else {
+        if (typeof XLSX === 'undefined') {
+          throw new Error('La librería SheetJS no está cargada (revisá tu conexión a internet).');
+        }
+        const buffer = await file.arrayBuffer();
+        const wb = XLSX.read(new Uint8Array(buffer), { type: 'array', cellDates: true });
+        hojas = wb.SheetNames.map(n => ({
+          nombre: n,
+          aoa: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: null })
+        }));
       }
-      const wb = XLSX.read(new Uint8Array(buffer), { type: 'array', cellDates: true });
+
       let mejor = null;
-      for (const nombreHoja of wb.SheetNames) {
-        const hoja = XLSX.utils.sheet_to_json(wb.Sheets[nombreHoja], { header: 1, raw: true, defval: null });
-        const det = detectarFilaCabecera(hoja);
-        if (det.tipo && (!mejor || det.fila >= 0)) {
-          const score = puntuarHeaders(hoja[det.fila])[det.tipo];
+      for (const hoja of hojas) {
+        const det = detectarFilaCabecera(hoja.aoa);
+        if (det.tipo) {
+          const score = puntuarHeaders(hoja.aoa[det.fila])[det.tipo];
           if (!mejor || score > mejor.score) {
-            mejor = { hoja: hoja, filaCab: det.fila, tipo: det.tipo, score, nombreHoja };
+            mejor = { hoja: hoja.aoa, filaCab: det.fila, tipo: det.tipo, score, nombreHoja: hoja.nombre };
           }
         }
       }
       if (!mejor) {
-        throw new Error('No se pudo reconocer el tipo de datos. Hojas: ' + wb.SheetNames.join(', '));
+        throw new Error('No se pudo reconocer el tipo de datos. Hojas: ' + hojas.map(h => h.nombre).join(', '));
       }
       aoa = mejor.hoja;
       origenHoja = mejor.nombreHoja;
@@ -462,9 +490,32 @@ const DataManager = (() => {
   }
 
   function asignarDatos(tipo, filas, meta) {
-    state[tipo] = filas;
+    if (tipo === 'costos') {
+      state.costos = filas;
+    } else {
+      // ACUMULACIÓN INTELIGENTE (permite cargar varios meses/años):
+      // el archivo entrante reemplaza SOLO sus propios meses+sucursales,
+      // conservando el resto del historial ya cargado.
+      const mesesNuevos = new Set(filas.map(f => f.mes).filter(Boolean));
+      const sucsNuevas = new Set(filas.map(f => f.sucursal).filter(Boolean));
+      const previas = state[tipo].filter(f =>
+        !(f.mes && mesesNuevos.has(f.mes) && sucsNuevas.has(f.sucursal)));
+      let combinadas = previas.concat(filas);
+      // Seguro anti-duplicados exactos (misma operación + sucursal)
+      const vistas = new Set();
+      combinadas = combinadas.filter(f => {
+        const k = [f.codigo, f.mes, f.sucursal, f.cantidad, Math.round(f.total * 100),
+          f.fecha ? fecha(f.fecha).getTime() : 0].join('|');
+        if (vistas.has(k)) return false;
+        vistas.add(k);
+        return true;
+      });
+      state[tipo] = combinadas;
+    }
     state.meta[tipo] = meta;
-    if (tipo === 'costos') state.costos = filas;
+    state.archivos[tipo] = (state.archivos[tipo] || []);
+    state.archivos[tipo].push({ nombre: meta.nombre, filas: meta.filas, fechaCarga: meta.fechaCarga });
+    if (state.archivos[tipo].length > 30) state.archivos[tipo] = state.archivos[tipo].slice(-30);
     persistir(tipo);
     state.modo = 'real';
   }
@@ -474,7 +525,8 @@ const DataManager = (() => {
     try {
       localStorage.setItem(STORAGE_PREFIX + CLAVES[tipo], JSON.stringify({
         filas: state[tipo],
-        meta: state.meta[tipo]
+        meta: state.meta[tipo],
+        archivos: state.archivos[tipo] || []
       }));
       state.avisoCuota = false;
     } catch (e) {
@@ -499,6 +551,7 @@ const DataManager = (() => {
         }
       }
       state.meta[tipo] = obj.meta || null;
+      state.archivos[tipo] = Array.isArray(obj.archivos) ? obj.archivos : [];
       return true;
     } catch (e) {
       console.warn('Error restaurando ' + tipo, e);
@@ -606,6 +659,11 @@ const DataManager = (() => {
     return {
       modo: state.modo,
       meta: { ...state.meta },
+      archivos: {
+        ventas: (state.archivos.ventas || []).length,
+        movimientos: (state.archivos.movimientos || []).length,
+        costos: (state.archivos.costos || []).length
+      },
       tiene: {
         ventas: state.ventas.length > 0,
         movimientos: state.movimientos.length > 0,
@@ -620,6 +678,22 @@ const DataManager = (() => {
 
   function nombreDeposito(code) {
     return NOMBRES_DEPOSITOS[code] || ('Depósito ' + code);
+  }
+
+  const _cacheDesc = new Map();
+  function aggDescPorCodigo(codigo) {
+    if (_cacheDesc.has(codigo)) return _cacheDesc.get(codigo);
+    let desc = null;
+    for (const v of state.ventas) {
+      if (v.codigo === codigo && v.descripcion) { desc = v.descripcion; break; }
+    }
+    if (!desc) {
+      for (const m of state.movimientos) {
+        if (m.codigo === codigo && m.descripcion) { desc = m.descripcion; break; }
+      }
+    }
+    _cacheDesc.set(codigo, desc);
+    return desc;
   }
 
   function calcular(filtros) {
@@ -967,6 +1041,161 @@ const DataManager = (() => {
     }
     if (!hayCostos) alertas.push('Precios de costos sin cargar: las compras no quedan valorizadas en pesos.');
 
+    // ---- B2: DÍAS DE COBERTURA DE STOCK (rotación) ----
+    // Días que alcanza el stock actual al ritmo de venta del período.
+    const UMBRAL_REPOSICION = 15;   // menos días que esto = reponer pronto
+    const UMBRAL_SOBRESTOCK = 90;   // más días que esto = capital dormido
+    const diasConVenta = new Set();
+    for (const v of ventasF) {
+      if (v.total > 0 && v.fecha) diasConVenta.add(fechaClave(v.fecha));
+    }
+    const diasPeriodo = Math.max(diasConVenta.size || mesesKeys.length * 30, 1);
+    const litrosDiaGlobal = litrosVendidos / diasPeriodo;
+    const coberturaGlobalDias = (litrosDiaGlobal > 0 && stockFinalLitros > 0)
+      ? stockFinalLitros / litrosDiaGlobal
+      : null;
+
+    // Cobertura por producto (saldo final en litros ÷ consumo diario en litros)
+    const ventaProdLitros = new Map();
+    for (const v of ventasF) {
+      if (!v.codigo || v.litrosTotales <= 0) continue;
+      ventaProdLitros.set(v.codigo, (ventaProdLitros.get(v.codigo) || 0) + v.litrosTotales);
+    }
+    const saldoProdLitros = new Map();
+    for (const [, m] of ultimoSaldo) {
+      saldoProdLitros.set(m.codigo, (saldoProdLitros.get(m.codigo) || 0) + m.saldo * (m.litrosUnidad || 0));
+    }
+    const coberturas = [];
+    for (const [codigo, litVend] of ventaProdLitros) {
+      const desc = (aggDescPorCodigo(codigo) || codigo);
+      const saldoL = saldoProdLitros.get(codigo) || 0;
+      const litDia = litVend / diasPeriodo;
+      coberturas.push({
+        codigo,
+        descripcion: desc,
+        saldoLitros: Math.round(saldoL * 10) / 10,
+        coberturaDias: litDia > 0 ? Math.round(saldoL / litDia) : (saldoL > 0 ? Infinity : 0)
+      });
+    }
+    const urgentesReposicion = coberturas
+      .filter(c => c.coberturaDias < UMBRAL_REPOSICION)
+      .sort((a, b) => a.coberturaDias - b.coberturaDias)
+      .slice(0, 6);
+    const sobrestock = coberturas
+      .filter(c => c.coberturaDias > UMBRAL_SOBRESTOCK)
+      .sort((a, b) => b.coberturaDias - a.coberturaDias)
+      .slice(0, 4);
+    const sinStockConVenta = coberturas.filter(c => c.coberturaDias === 0);
+
+    if (urgentesReposicion.length) {
+      alertas.push('Reposición sugerida: ' + urgentesReposicion.length +
+        ' producto(s) con menos de ' + UMBRAL_REPOSICION + ' días de cobertura. Los más urgente(s): ' +
+        urgentesReposicion.slice(0, 3).map(c => c.descripcion + ' (' + c.coberturaDias + ' días)').join('; ') + '.');
+    }
+    if (sobrestock.length) {
+      alertas.push('Sobrestock detectado: ' + sobrestock.map(c =>
+        truncar(c.descripcion, 24) + ' (' + c.coberturaDias + ' días)').join('; ') +
+        '. Capital de trabajo inmovilizado.');
+    }
+    if (sinStockConVenta.length) {
+      alertas.push('Ventas del período con stock final en cero: ' + sinStockConVenta.length +
+        ' producto(s). Verificar quiebres de stock.');
+    }
+
+    // ---- B6: ANÁLISIS DE CLIENTES ----
+    const clientesMap = new Map();
+    for (const v of ventasF) {
+      const nombre = (v.cliente || '').trim();
+      if (!nombre) continue;
+      if (!clientesMap.has(nombre)) {
+        clientesMap.set(nombre, { nombre, total: 0, filas: 0, ultimaFecha: null, meses: new Set() });
+      }
+      const cl = clientesMap.get(nombre);
+      cl.total += v.total;
+      cl.filas++;
+      if (v.mes) cl.meses.add(v.mes);
+      if (v.fecha && (!cl.ultimaFecha || v.fecha > cl.ultimaFecha)) cl.ultimaFecha = v.fecha;
+    }
+    const fechaMaxPeriodo = ventasF.reduce((mx, v) => (v.fecha && v.fecha > mx ? v.fecha : mx), new Date(0));
+    const ultimoMesVentas = mesesKeys.length ? mesesKeys[mesesKeys.length - 1] : null;
+    const clientesArr = [...clientesMap.values()];
+    const topClientes = clientesArr
+      .sort((a, b) => b.total - a.total)
+      .slice(0, 8)
+      .map(cl => ({
+        nombre: cl.nombre,
+        total: Math.round(cl.total),
+        compras: cl.filas,
+        diasSinCompra: cl.ultimaFecha && fechaMaxPeriodo.getTime() > 0
+          ? Math.round((fechaMaxPeriodo - cl.ultimaFecha) / 86400000)
+          : null
+      }));
+    let clientesNuevos = 0, clientesPerdidos = [], clientesActivos = 0;
+    if (ultimoMesVentas) {
+      const mesesPreviosAlUltimo = mesesKeys.filter(k => k < ultimoMesVentas);
+      for (const cl of clientesArr) {
+        const enUltimoMes = cl.meses.has(ultimoMesVentas);
+        const enPrevios = mesesPreviosAlUltimo.some(m => cl.meses.has(m));
+        if (enUltimoMes && !enPrevios) clientesNuevos++;
+        if (enUltimoMes) clientesActivos++;
+        if (!enUltimoMes && enPrevios) {
+          clientesPerdidos.push({
+            nombre: cl.nombre,
+            total: Math.round(cl.total),
+            diasSinCompra: cl.ultimaFecha && fechaMaxPeriodo.getTime() > 0
+              ? Math.round((fechaMaxPeriodo - cl.ultimaFecha) / 86400000)
+              : null
+          });
+        }
+      }
+      clientesPerdidos.sort((a, b) => b.total - a.total);
+      if (clientesPerdidos.length >= 3) {
+        alertas.push('Clientes que dejaron de comprar en ' + etiquetaMes(ultimoMesVentas) + ': ' +
+          clientesPerdidos.length + '. Los de mayor histórico: ' +
+          clientesPerdidos.slice(0, 3).map(c => c.nombre).join(', ') + '.');
+      }
+    }
+    const totalClientesFact = clientesArr.reduce((s, c) => s + c.total, 0);
+    const concentracionPct = totalClientesFact > 0
+      ? (clientesArr.length ? Math.max(...clientesArr.map(c => c.total)) : 0) / totalClientesFact * 100
+      : 0;
+    if (concentracionPct > 40 && clientesArr.length > 1) {
+      alertas.push('Concentración de riesgo: un solo cliente representa el ' +
+        concentracionPct.toFixed(1) + '% de la facturación del período.');
+    }
+    const analisisClientes = {
+      totalClientes: clientesArr.length,
+      activosUltimoMes: clientesActivos,
+      nuevos: clientesNuevos,
+      perdidos: clientesPerdidos.slice(0, 10),
+      concentracionPct: Math.round(concentracionPct * 10) / 10,
+      top: topClientes,
+      ultimoMes: ultimoMesVentas ? etiquetaMes(ultimoMesVentas) : null,
+      disponible: clientesArr.length > 0
+    };
+
+    // ---- B8: CAÍDA DE VENTAS MES vs MES PREVIO ----
+    const ventasPorMesOrden = mesesKeys
+      .map(k => ({ mes: k, total: ventasF.filter(v => v.mes === k).reduce((s, v) => s + v.total, 0) }))
+      .filter(x => x.total > 0);
+    if (ventasPorMesOrden.length >= 2) {
+      const ult = ventasPorMesOrden[ventasPorMesOrden.length - 1];
+      const prev = ventasPorMesOrden[ventasPorMesOrden.length - 2];
+      if (prev.total > 0) {
+        const caidaPct = ((ult.total - prev.total) / prev.total) * 100;
+        if (caidaPct <= -25) {
+          alertas.push('Caída de ventas: ' + etiquetaMes(ult.mes) + ' cayó ' +
+            Math.abs(caidaPct).toFixed(1) + '% respecto de ' + etiquetaMes(prev.mes) + '.');
+        }
+      }
+    }
+    // ---- B8: COMPRAS CRECIENDO MÁS RÁPIDO QUE VENTAS ----
+    if (comprasPesos != null && ventasTotales > 0 && comprasPesos > ventasTotales * 0.9) {
+      alertas.push('Las compras del período representan el ' +
+        ((comprasPesos / ventasTotales) * 100).toFixed(0) +
+        '% de las ventas: revisar que no se esté sobre-comprando.');
+    }
+
     // ---- GRÁFICO: ventas en litros por sucursal (mensual) ----
     const sucursalesDetectadas = [...new Set(
       ventasF.filter(v => v.litrosTotales > 0).map(v => v.sucursal)
@@ -1067,8 +1296,17 @@ const DataManager = (() => {
         stockFinalLitros,
         stockValorizado,
         comprasLitros,
-        comprasPesos
+        comprasPesos,
+        cobertura: {
+          dias: coberturaGlobalDias != null ? Math.round(coberturaGlobalDias) : null,
+          diasPeriodo,
+          umbralReposicion: UMBRAL_REPOSICION,
+          umbralSobrestock: UMBRAL_SOBRESTOCK,
+          urgentes: urgentesReposicion,
+          sobrestock
+        }
       },
+      clientes: analisisClientes,
       charts: {
         ventasLitrosSucursal,
         comparativoLitros,
@@ -1081,11 +1319,76 @@ const DataManager = (() => {
     };
   }
 
+  // ============================================
+  // B7: COMPARADOR DE PERÍODOS LIBRE (mes A vs mes B)
+  // ============================================
+
+  function calcularComparacion(claveA, claveB) {
+    if (!claveA || !claveB) return { disponible: false };
+    const vA = state.ventas.filter(v => v.mes === claveA);
+    const vB = state.ventas.filter(v => v.mes === claveB);
+    if (!vA.length && !vB.length) return { disponible: false };
+
+    function resumen(filas) {
+      return {
+        ventas: filas.reduce((s, v) => s + v.total, 0),
+        litros: filas.reduce((s, v) => s + v.litrosTotales, 0),
+        unidades: filas.reduce((s, v) => s + v.cantidad, 0),
+        comprobantes: filas.length
+      };
+    }
+    const a = resumen(vA), b = resumen(vB);
+    const delta = (x, y) => (y > 0 ? ((x - y) / y) * 100 : null);
+
+    // Delta por producto entre los dos meses
+    const prodA = new Map(), prodB = new Map();
+    for (const v of vA) {
+      const k = v.codigo || v.descripcion;
+      if (!prodA.has(k)) prodA.set(k, { descripcion: v.descripcion, total: 0 });
+      prodA.get(k).total += v.total;
+    }
+    for (const v of vB) {
+      const k = v.codigo || v.descripcion;
+      if (!prodB.has(k)) prodB.set(k, { descripcion: v.descripcion, total: 0 });
+      prodB.get(k).total += v.total;
+    }
+    const union = new Map();
+    for (const [k, p] of prodA) union.set(k, { descripcion: p.descripcion, a: p.total, b: 0 });
+    for (const [k, p] of prodB) {
+      if (!union.has(k)) union.set(k, { descripcion: p.descripcion, a: 0, b: 0 });
+      union.get(k).b += p.total;
+    }
+    const conDelta = [...union.values()].map(p => ({
+      descripcion: truncar(p.descripcion, 34),
+      mesA: Math.round(p.a),
+      mesB: Math.round(p.b),
+      delta$: Math.round(p.a - p.b),
+      deltaPct: (p.a > 0 && p.b > 0) ? ((p.a - p.b) / p.b) * 100 : null
+    })).sort((x, y) => Math.abs(y.delta$) - Math.abs(x.delta$));
+
+    return {
+      disponible: true,
+      etiquetaA: etiquetaMes(claveA),
+      etiquetaB: etiquetaMes(claveB),
+      kpis: {
+        ventas: { a: a.ventas, b: b.ventas, pct: delta(a.ventas, b.ventas) },
+        litros: { a: a.litros, b: b.litros, pct: delta(a.litros, b.litros) },
+        unidades: { a: a.unidades, b: b.unidades, pct: delta(a.unidades, b.unidades) },
+        comprobantes: { a: a.comprobantes, b: b.comprobantes, pct: delta(a.comprobantes, b.comprobantes) }
+      },
+      productos: {
+        crecieron: conDelta.filter(p => p.delta$ > 0).slice(0, 6),
+        cayeron: conDelta.filter(p => p.delta$ < 0).slice(0, 6)
+      }
+    };
+  }
+
   return {
     init,
     cargarArchivo,
     calcular,
     calcularReporte,
+    calcularComparacion,
     restablecerDemo,
     estadoResumen,
     etiquetaMes,

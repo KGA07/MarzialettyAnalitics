@@ -1,0 +1,175 @@
+/* ============================================
+   THEME.CSS - MODO OSCURO
+   Se carga SIEMPRE después de styles.css y del
+   CSS de cada módulo, así gana el cascade.
+   Activación: html[data-theme="dark"]
+   ============================================ */
+
+[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+[data-theme="dark"] body {
+  background-color: #161b1e;
+  color: #dfe6e9;
+}
+
+/* ---------- Header / nav ---------- */
+[data-theme="dark"] .main-header,
+[data-theme="dark"] header.main-header,
+[data-theme="dark"] body > header {
+  background: #20282c;
+}
+
+[data-theme="dark"] .logo-text {
+  color: #f5f7f8;
+}
+
+[data-theme="dark"] .nav-link {
+  color: #9fb0b6;
+}
+
+[data-theme="dark"] .mobile-menu-btn {
+  color: #dfe6e9;
+}
+
+/* ---------- Tarjetas y superficies ---------- */
+[data-theme="dark"] .card,
+[data-theme="dark"] .module-card,
+[data-theme="dark"] .kpi-card,
+[data-theme="dark"] .chart-card,
+[data-theme="dark"] .upload-box:hover {
+  background: #232b2f;
+  border-color: rgba(255, 255, 255, 0.07);
+}
+
+[data-theme="dark"] .module-card {
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.35);
+}
+
+[data-theme="dark"] .features-section {
+  background: #1a2124;
+}
+
+/* ---------- Textos ---------- */
+[data-theme="dark"] .section-title,
+[data-theme="dark"] .card-title,
+[data-theme="dark"] .feature-title,
+[data-theme="dark"] .kpi-label,
+[data-theme="dark"] .chart-header h3,
+[data-theme="dark"] .clientes-titulo,
+[data-theme="dark"] .comparador-card .section-title {
+  color: #f5f7f8;
+}
+
+[data-theme="dark"] .section-subtitle,
+[data-theme="dark"] .card-description,
+[data-theme="dark"] .card-features li,
+[data-theme="dark"] .feature-description,
+[data-theme="dark"] .kpi-value,
+[data-theme="dark"] .kpi-trend,
+[data-theme="dark"] .upload-hint,
+[data-theme="dark"] .metrica-actual,
+[data-theme="dark"] .chart-sub,
+[data-theme="dark"] .legend-item {
+  color: #a7b4b9;
+}
+
+/* ---------- Formularios ---------- */
+[data-theme="dark"] .filter-group input,
+[data-theme="dark"] .filter-group select,
+[data-theme="dark"] input[type="text"],
+[data-theme="dark"] input[type="search"],
+[data-theme="dark"] select,
+[data-theme="dark"] .search-input,
+[data-theme="dark"] .filter-select,
+[data-theme="dark"] .sucursal-select {
+  background: #1b2226;
+  color: #dfe6e9;
+  border-color: #39454b;
+}
+
+[data-theme="dark"] select option {
+  background: #1b2226;
+  color: #dfe6e9;
+}
+
+/* ---------- Tablas ---------- */
+[data-theme="dark"] table th {
+  background: #2a3338 !important;
+  color: #f5f7f8 !important;
+}
+
+[data-theme="dark"] table td {
+  color: #cfd9dd;
+  border-bottom-color: rgba(255, 255, 255, 0.07) !important;
+}
+
+[data-theme="dark"] tbody tr:nth-child(even),
+[data-theme="dark"] tbody tr:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+/* ---------- Zonas de carga y alertas ---------- */
+[data-theme="dark"] .drop-zone {
+  border-color: #45525a;
+  background: #1d2428;
+}
+
+[data-theme="dark"] .alerta-info {
+  background: rgba(241, 196, 15, 0.08);
+  color: #e8dcb0;
+}
+
+[data-theme="dark"] .alerta-error {
+  background: rgba(214, 48, 49, 0.15);
+  color: #f3b8b8;
+}
+
+[data-theme="dark"] .modo-badge.demo {
+  color: #a7b4b9;
+}
+
+/* ---------- Footer del dashboard / página ---------- */
+[data-theme="dark"] .dashboard-footer {
+  background: transparent;
+  color: #a7b4b9;
+}
+
+[data-theme="dark"] .dashboard-footer p {
+  color: #a7b4b9;
+}
+
+/* ---------- Chat ---------- */
+[data-theme="dark"] .chat-container {
+  background: #232b2f;
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+[data-theme="dark"] .chat-messages {
+  background: #1a2124;
+}
+
+[data-theme="dark"] .bot-message {
+  background: #2c363b;
+  color: #dfe6e9;
+}
+
+[data-theme="dark"] .chat-input-container {
+  background: #232b2f;
+  border-top-color: rgba(255, 255, 255, 0.07);
+}
+
+[data-theme="dark"] .chat-input {
+  background: #1b2226;
+  border-color: #39454b;
+  color: #dfe6e9;
+}
+
+/* El banner ejecutivo y las tarjetas KPI del reporte ya son oscuros:
+   en modo oscuro se integran tal cual. */
+
+/* ---------- Gráficos vacíos ---------- */
+[data-theme="dark"] .chart-empty {
+  color: #8fa0a7;
+}

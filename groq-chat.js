@@ -22,6 +22,109 @@ document.addEventListener('DOMContentLoaded', () => {
   const historial = [];
   const MAX_HISTORIAL = 10;
 
+  // --------------------------------------------
+  // A1: PREGUNTAS SUGERIDAS SEGÚN LA PÁGINA
+  // --------------------------------------------
+  function preguntasSugeridas() {
+    const ruta = location.pathname;
+    if (ruta.includes('dashboard')) {
+      return [
+        '¿Cómo cerró el mes?',
+        '¿Qué sucursal vende más?',
+        '¿Qué productos hay que reponer?',
+        '¿Cuál es mi mejor cliente?'
+      ];
+    }
+    if (ruta.includes('ventas')) {
+      return [
+        '¿Cuál fue el mes más fuerte?',
+        '¿Qué clasificación vende más?',
+        '¿Quiénes son mis mejores clientes?',
+        '¿Qué productos lideran la venta?'
+      ];
+    }
+    if (ruta.includes('costos')) {
+      return [
+        '¿Qué productos tienen margen bajo?',
+        '¿Dónde gano más dinero?',
+        '¿Qué conviene empujar a la venta?'
+      ];
+    }
+    if (ruta.includes('stock')) {
+      return [
+        '¿Qué depósito movió más?',
+        '¿Hubo más entradas o salidas?',
+        '¿Qué artículos rotan menos?'
+      ];
+    }
+    return [
+      '¿Qué puedo preguntarte?',
+      '¿Cómo cargo mis archivos?'
+    ];
+  }
+
+  function crearChips() {
+    if (!chatMessages) return;
+    const cont = document.createElement('div');
+    cont.className = 'chat-chips';
+    preguntasSugeridas().forEach(pregunta => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chat-chip';
+      b.textContent = pregunta;
+      b.addEventListener('click', () => {
+        chatInput.value = pregunta;
+        sendMessage();
+      });
+      cont.appendChild(b);
+    });
+    chatMessages.insertAdjacentElement('afterend', cont);
+  }
+
+  // --------------------------------------------
+  // A2: EXPORTAR CONVERSACIÓN
+  // --------------------------------------------
+  function crearBotonExportar() {
+    if (!chatContainer) return;
+    const header = chatContainer.querySelector('.chat-header');
+    if (!header || document.getElementById('chatExportar')) return;
+    const btn = document.createElement('button');
+    btn.id = 'chatExportar';
+    btn.className = 'chat-export';
+    btn.title = 'Descargar conversación';
+    btn.setAttribute('aria-label', 'Descargar conversación');
+    btn.innerHTML =
+      '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+      '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>' +
+      '<polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>';
+    btn.addEventListener('click', exportarConversacion);
+    header.insertBefore(btn, header.querySelector('.chat-close'));
+  }
+
+  function exportarConversacion() {
+    const lineas = ['MARZIALETTY ANALITIC - Conversación con el asistente IA',
+      'Página: ' + location.pathname,
+      'Fecha: ' + new Date().toLocaleString('es-AR'),
+      '========================================', ''];
+    const mensajesDom = chatMessages.querySelectorAll('.message p');
+    if (mensajesDom.length) {
+      mensajesDom.forEach(p => {
+        const esUsuario = p.closest('.user-message');
+        lineas.push((esUsuario ? 'YO: ' : 'ASISTENTE: ') + p.textContent, '');
+      });
+    } else {
+      historial.forEach(h => {
+        lineas.push((h.role === 'user' ? 'YO: ' : 'ASISTENTE: ') + h.content, '');
+      });
+    }
+    const blob = new Blob([lineas.join('\n')], { type: 'text/plain;charset=utf-8' });
+    descargarBlob(blob, 'conversacion-marzialetty-' + new Date().toISOString().slice(0, 10) + '.txt');
+  }
+
+  crearChips();
+  crearBotonExportar();
+
+
   const PROMPT_BASE =
     'Sos el analista de datos de Marzialetty Analitic, portal BI de una pinturería ' +
     'con sucursales Las Heras y Pico Truncado. Respondés en español rioplatense, breve y directo.\n' +
