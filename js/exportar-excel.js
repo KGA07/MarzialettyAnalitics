@@ -175,14 +175,28 @@
   function construirPivote(p, cacheId) {
     const claves = p.claves, encab = p.encabezados, regs = p.registros || [];
     const iFila = claves.indexOf(p.campoFila);
+
+    // Cualquier valor llega al caché como texto seguro y nunca vacío
+    // (un <s v=""/> con el campo sin containsBlank invalida la parte)
+    function textoCelda(v) {
+      if (v == null || String(v).trim() === '') return '(vacío)';
+      if (v instanceof Date) return isNaN(v.getTime()) ? '(vacío)' : v.toISOString().slice(0, 10);
+      return String(v);
+    }
+
     const unicos = [];
     const idxUnico = {};
     regs.forEach(r => {
-      const v = String(r[p.campoFila] == null || r[p.campoFila] === '' ? '(vacío)' : r[p.campoFila]);
+      const v = textoCelda(r[p.campoFila]);
       if (!(v in idxUnico)) { idxUnico[v] = unicos.length; unicos.push(v); }
     });
 
-    const esNumerico = clave => regs.some(r => typeof r[clave] === 'number');
+    // Numericidad por campo calculada UNA vez (dentro del bucle de celdas
+    // era O(campos x registros²): con 30 mil filas congelaba el export)
+    const numericoPorClave = {};
+    encab.forEach((h, i) => {
+      if (i !== iFila) numericoPorClave[claves[i]] = regs.some(r => typeof r[claves[i]] === 'number');
+    });
 
     const cacheFields = encab.map((h, i) => {
       if (i === iFila) {
@@ -190,7 +204,7 @@
           unicos.map(u => '<s v="' + esc(u) + '"/>').join('') + '</sharedItems></cacheField>';
       }
       const clave = claves[i];
-      const numerico = esNumerico(clave);
+      const numerico = numericoPorClave[clave];
       let minMax = '';
       if (numerico && regs.length) {
         const vals = regs.map(r => Number(r[clave]) || 0);
@@ -206,16 +220,15 @@
       encab.forEach((h, i) => {
         const clave = claves[i];
         if (i === iFila) {
-          const v = String(r[clave] == null || r[clave] === '' ? '(vacío)' : r[clave]);
-          celdas += '<x v="' + idxUnico[v] + '"/>';
-        } else if (esNumerico(clave)) {
+          celdas += '<x v="' + idxUnico[textoCelda(r[clave])] + '"/>';
+        } else if (numericoPorClave[clave]) {
           // El caché declara el campo 100% numérico: TODOS los registros
           // deben ser <n>; cualquier nulo/vacío se coerza a 0 para no
           // invalidar la parte (motivo típico de "reparación" de Excel).
           const nv = Number(r[clave]);
           celdas += '<n v="' + (isFinite(nv) ? num(nv) : '0') + '"/>';
         } else {
-          celdas += '<s v="' + esc(r[clave]) + '"/>';
+          celdas += '<s v="' + esc(textoCelda(r[clave])) + '"/>';
         }
       });
       return '<r>' + celdas + '</r>';
