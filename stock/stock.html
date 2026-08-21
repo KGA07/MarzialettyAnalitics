@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Análisis de Stock - Marzialetty Analitic</title>
+  <meta name="description" content="Importá los movimientos de almacenes y auditá entradas vs salidas por depósito, saldos remanentes y evolución histórica. Exportación a Excel con gráficos y PDF.">
+  <meta property="og:title" content="Análisis de Stock · Marzialetty Analitic">
+  <meta property="og:description" content="Movimientos por depósito, control de entradas y salidas e historial de evolución del stock.">
+  <meta property="og:type" content="website">
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#2d3436">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="stock.css">
+  <link rel="stylesheet" href="../styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+</head>
+<body>
+  <header class="main-header">
+    <div class="header-container">
+      <div class="logo">
+        <svg class="logo-icon" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M20 4L4 12V28L20 36L36 28V12L20 4Z" fill="#f1c40f" stroke="#2d3436" stroke-width="2"/>
+          <path d="M20 14L10 19V29L20 34L30 29V19L20 14Z" fill="#2d3436"/>
+          <circle cx="20" cy="24" r="4" fill="#f1c40f"/>
+        </svg>
+        <span class="logo-text">Marzialetty<span class="highlight">Analitic</span></span>
+      </div>
+
+      <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Abrir menú de navegación" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+      </button>
+
+      <nav class="main-nav" id="mainNav">
+        <a href="../index.html" class="nav-link">Inicio</a>
+        <a href="../ventas/ventas.html" class="nav-link">Ventas</a>
+        <a href="../costos/costos.html" class="nav-link">Costos</a>
+        <a href="stock.html" class="nav-link active">Stock</a>
+        <a href="../Dashboard/dashboard.html" class="nav-link">Dashboard</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="card upload-section" id="uploadCard">
+      <div class="section-title">
+        <span class="icon">📁</span>
+        Cargar Archivo de Stock
+      </div>
+      <label class="upload-box" for="stockFile">
+        <div class="upload-icon">📦</div>
+        <h3>Arrastra o haz clic para cargar</h3>
+        <p>Movimientos de stock.xlsx</p>
+        <input type="file" id="stockFile" accept=".xlsx,.xls">
+      </label>
+      <div id="statusMsg"></div>
+    </div>
+
+    <div class="kpi-grid hidden" id="kpiSection">
+      <div class="kpi-card">
+        <div class="kpi-label">Total Movimientos</div>
+        <div class="kpi-value" id="kpiMovimientos">0</div>
+      </div>
+      <div class="kpi-card highlight">
+        <div class="kpi-label">Total Entradas</div>
+        <div class="kpi-value" id="kpiEntradas">0</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Total Salidas</div>
+        <div class="kpi-value" id="kpiSalidas">0</div>
+      </div>
+      <div class="kpi-card success">
+        <div class="kpi-label">Depósitos Activos</div>
+        <div class="kpi-value" id="kpiDepositos">0</div>
+      </div>
+    </div>
+
+    <div class="card hidden" id="filtersCard">
+      <div class="section-title">
+        <span class="icon">🔍</span>
+        Filtros de Análisis
+      </div>
+      <div class="filters">
+        <div class="filter-group">
+          <label>Depósito</label>
+          <select id="filterDeposito"><option value="">Todos</option></select>
+        </div>
+        <div class="filter-group">
+          <label>Tipo Comprobante</label>
+          <select id="filterTipoComp"><option value="">Todos</option></select>
+        </div>
+        <div class="filter-group">
+          <label>Origen</label>
+          <select id="filterOrigen"><option value="">Todos</option></select>
+        </div>
+        <div class="filter-group">
+          <label>Producto</label>
+          <input type="text" id="filterProducto" placeholder="Buscar producto...">
+        </div>
+        <div class="filter-group">
+          <label>Fecha Desde</label>
+          <input type="date" id="filterFechaDesde">
+        </div>
+        <div class="filter-group">
+          <label>Fecha Hasta</label>
+          <input type="date" id="filterFechaHasta">
+        </div>
+      </div>
+      <div class="filter-actions">
+        <button class="btn btn-secondary" onclick="resetFiltros()">🔄 Resetear Filtros</button>
+        <button class="btn btn-success" onclick="exportarExcelDashboard()">📊 Exportar Excel (Dashboard)</button>
+        <button class="btn btn-danger" onclick="exportarPDF()">📄 Exportar a PDF</button>
+      </div>
+    </div>
+
+    <div class="charts-grid hidden" id="chartsSection">
+      <div class="chart-card">
+        <h3>Movimientos por Depósito</h3>
+        <div class="chart-container"><canvas id="chartDepositos"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <h3>Entradas vs Salidas</h3>
+        <div class="chart-container"><canvas id="chartEntradasSalidas"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <h3>Top 10 Productos Más Movidos</h3>
+        <div class="chart-container"><canvas id="chartTopProductos"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <h3>Movimientos por Tipo</h3>
+        <div class="chart-container"><canvas id="chartTiposComp"></canvas></div>
+      </div>
+    </div>
+
+    <div class="card hidden" id="tableCard">
+      <div class="section-title">
+        <span class="icon">📋</span>
+        Detalle de Movimientos
+      </div>
+      <div class="table-wrapper">
+        <table id="tablaStock">
+          <thead>
+            <tr>
+              <th>Código</th>
+              <th>Producto</th>
+              <th>Depósito</th>
+              <th>Origen</th>
+              <th>Tipo Comp.</th>
+              <th>N° Comp.</th>
+              <th>Fecha</th>
+              <th>Entrada</th>
+              <th>Salida</th>
+              <th>Saldo</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyStock"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="chat-widget">
+    <button class="chat-toggle" id="chatToggle" aria-label="Abrir chat">
+      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </button>
+    <div class="chat-container" id="chatContainer">
+      <div class="chat-header">
+        <h3>Asistente IA - Groq</h3>
+        <button class="chat-close" id="chatClose">&times;</button>
+      </div>
+      <div class="chat-messages" id="chatMessages">
+        <div class="message bot-message">
+          <p>¡Hola! Soy tu asistente de análisis de stock. ¿En qué puedo ayudarte?</p>
+        </div>
+      </div>
+      <div class="chat-input-container">
+        <input type="text" id="chatInput" placeholder="Escribe tu consulta..." class="chat-input">
+        <button id="chatSend" class="chat-send">
+          <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <line x1="22" y1="2" x2="11" y2="13" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <polygon points="22 2 15 22 11 13 2 9 22 2" fill="white"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/comun.js"></script>
+  <script src="stock.js"></script>
+  <script src="../groq-chat.js"></script>
+</body>
+</html>

@@ -1,0 +1,808 @@
+// ============================================
+// DATA MANAGER - CARGA Y PROCESAMIENTO DE ARCHIVOS
+// Ventas | Movimientos de Stock | Precios de Costos
+// ============================================
+
+'use strict';
+
+const DataManager = (() => {
+
+  // ============================================
+  // CONFIGURACIÓN
+  // ============================================
+
+  const STORAGE_PREFIX = 'marzialetty_dash_';
+  const CLAVES = { ventas: 'ventas_v1', movimientos: 'movimientos_v1', costos: 'costos_v1' };
+
+  // Mapeo opcional de códigos de depósito a nombres de sucursal.
+  // Ej: { '02': 'Casa Central', '03': 'Las Heras', '04': 'Pico Truncado' }
+  const NOMBRES_DEPOSITOS = {};
+
+  // Tipos de comprobante que se consideran transferencias internas
+  // (excluidos del cálculo de compras).
+  const TIPOS_TRANSFERENCIA = ['TRA'];
+
+  // Prioridad de columnas de costo: reposición -> última compra -> standard
+  const FUENTES_COSTO = [
+    { candidatos: ['importe reposicion'], etiqueta: 'Reposición' },
+    { candidatos: ['importe moneda corriente ultima compra', 'importe ultima compra'], etiqueta: 'Última compra' },
+    { candidatos: ['importe moneda corriente costo standard', 'importe costo standard'], etiqueta: 'Costo standard' }
+  ];
+
+  const MESES_NOMBRES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+    'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+
+  const state = {
+    ventas: [],
+    movimientos: [],
+    costos: {},
+    meta: { ventas: null, movimientos: null, costos: null },
+    modo: 'demo',
+    avisoCuota: false
+  };
+
+  // ============================================
+  // UTILIDADES DE PARSING
+  // ============================================
+
+  function norm(v) {
+    return String(v == null ? '' : v)
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function num(v) {
+    if (typeof v === 'number') return isFinite(v) ? v : 0;
+    if (v == null) return 0;
+    let s = String(v).replace(/[$\s\u00a0]/g, '');
+    if (!s) return 0;
+    if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+    const n = parseFloat(s);
+    return isFinite(n) ? n : 0;
+  }
+
+  function fecha(v) {
+    if (v instanceof Date) return isNaN(v.getTime()) ? null : v;
+    if (typeof v === 'number' && isFinite(v)) {
+      const ms = Math.round((v - 25569) * 86400 * 1000);
+      const d = new Date(ms);
+      return isNaN(d.getTime()) ? null : new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+    }
+    if (v == null) return null;
+    const s = String(v).trim();
+    let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
+    m = s.match(/^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{2,4})/);
+    if (m) {
+      let anio = +m[3];
+      if (anio < 100) anio += 2000;
+      return new Date(anio, +m[2] - 1, +m[1]);
+    }
+    const d = new Date(s);
+    return isNaN(d.getTime()) ? null : d;
+  }
+
+  function mesKey(d) {
+    if (!d) return null;
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  }
+
+  function etiquetaMes(key) {
+    if (!key) return '';
+    const [a, m] = key.split('-');
+    return MESES_NOMBRES[+m - 1] + ' ' + a;
+  }
+
+  function truncar(s, n) {
+    s = String(s || '');
+    return s.length > n ? s.substring(0, n - 1) + '…' : s;
+  }
+
+  function fmtMiles(n) {
+    return Math.round(n).toLocaleString('es-AR');
+  }
+
+  // ============================================
+  // DETECCIÓN DE TIPO DE ARCHIVO
+  // ============================================
+
+  const FIRMAS = {
+    ventas: ['litros totales', 'cliente', 'clasificacion', 'cantidad', 'fecha'],
+    movimientos: ['cod_artic', 'entrada', 'salida', 'fecha_mov', 'origen'],
+    costos: ['importe reposicion', 'ultima compra', 'costo standard']
+  };
+
+  function puntuarHeaders(headers) {
+    const h = headers.map(norm);
+    const res = {};
+    for (const [tipo, tokens] of Object.entries(FIRMAS)) {
+      res[tipo] = tokens.filter(t => h.some(x => x.includes(t))).length;
+    }
+    return res;
+  }
+
+  function detectarTipo(headers) {
+    const scores = puntuarHeaders(headers);
+    let mejor = null, max = 1;
+    for (const [tipo, s] of Object.entries(scores)) {
+      if (s > max) { max = s; mejor = tipo; }
+    }
+    return mejor;
+  }
+
+  function detectarFilaCabecera(aoa) {
+    let mejorIdx = -1, mejorScore = 0, mejorTipo = null;
+    const limite = Math.min(aoa.length, 6);
+    for (let i = 0; i < limite; i++) {
+      const fila = (aoa[i] || []).filter(c => c != null && String(c).trim() !== '');
+      if (fila.length < 3) continue;
+      const tipo = detectarTipo(fila);
+      const score = tipo ? puntuarHeaders(fila)[tipo] : 0;
+      if (tipo && score > mejorScore) {
+        mejorScore = score; mejorIdx = i; mejorTipo = tipo;
+      }
+    }
+    return { fila: mejorIdx, tipo: mejorTipo };
+  }
+
+  function buscarCol(headers, candidatos, excluir) {
+    const excl = excluir || [];
+    const h = headers.map(norm);
+    for (const cand of candidatos) {
+      const exacto = h.findIndex((x, i) => x === cand && !excl.includes(i));
+      if (exacto !== -1) return exacto;
+    }
+    for (const cand of candidatos) {
+      const idx = h.findIndex((x, i) => x.includes(cand) && !excl.includes(i));
+      if (idx !== -1) return idx;
+    }
+    return -1;
+  }
+
+  // ============================================
+  // CONVERSORES A MODELO INTERNO
+  // ============================================
+
+  function aVentas(aoa, filaCab) {
+    const headers = aoa[filaCab];
+    const c = {
+      codigo: buscarCol(headers, ['codigo']),
+      descripcion: buscarCol(headers, ['descripcion']),
+      litrosUnidad: buscarCol(headers, ['litros/unidad', 'litros unidad']),
+      cantidad: buscarCol(headers, ['cantidad']),
+      litrosTotales: buscarCol(headers, ['litros totales']),
+      total: -1,
+      cliente: buscarCol(headers, ['cliente']),
+      clasificacion: buscarCol(headers, ['clasificacion']),
+      fecha: buscarCol(headers, ['fecha']),
+      tipo: buscarCol(headers, ['tipo'])
+    };
+    c.total = buscarCol(headers, ['total ($)', 'total $', 'importe total', 'total'], [c.litrosTotales]);
+    const faltantes = ['descripcion', 'total', 'fecha'].filter(k => c[k] === -1);
+    if (faltantes.length) {
+      throw new Error('Columnas de ventas no encontradas: ' + faltantes.join(', '));
+    }
+    const filas = [];
+    for (let i = filaCab + 1; i < aoa.length; i++) {
+      const r = aoa[i];
+      if (!r || r.every(x => x == null || String(x).trim() === '')) continue;
+      const f = fecha(c.fecha !== -1 ? r[c.fecha] : null);
+      filas.push({
+        codigo: c.codigo !== -1 ? String(r[c.codigo] ?? '').trim() : '',
+        descripcion: c.descripcion !== -1 ? String(r[c.descripcion] ?? '').trim() : '(sin nombre)',
+        litrosUnidad: c.litrosUnidad !== -1 ? num(r[c.litrosUnidad]) : 0,
+        cantidad: c.cantidad !== -1 ? num(r[c.cantidad]) : 0,
+        litrosTotales: c.litrosTotales !== -1 ? num(r[c.litrosTotales]) : 0,
+        total: c.total !== -1 ? num(r[c.total]) : 0,
+        cliente: c.cliente !== -1 ? String(r[c.cliente] ?? '').trim() : '',
+        clasificacion: c.clasificacion !== -1 ? String(r[c.clasificacion] ?? '').trim() : 'Sin clasificar',
+        fecha: f,
+        mes: mesKey(f),
+        tipo: c.tipo !== -1 ? String(r[c.tipo] ?? '').trim().toUpperCase() : ''
+      });
+    }
+    if (!filas.length) throw new Error('El archivo de ventas no contiene filas de datos.');
+    return filas;
+  }
+
+  function aMovimientos(aoa, filaCab) {
+    const headers = aoa[filaCab];
+    const c = {
+      codigo: buscarCol(headers, ['cod_artic']),
+      descripcion: buscarCol(headers, ['des_artic', 'descripcion']),
+      fecha: buscarCol(headers, ['fecha_mov']),
+      tComp: buscarCol(headers, ['t_comp']),
+      codDep: buscarCol(headers, ['cod_dep']),
+      origen: buscarCol(headers, ['origen']),
+      entrada: buscarCol(headers, ['entrada']),
+      salida: buscarCol(headers, ['salida']),
+      saldo: buscarCol(headers, ['saldo'])
+    };
+    const faltantes = ['codigo', 'fecha', 'entrada', 'salida'].filter(k => c[k] === -1);
+    if (faltantes.length) {
+      throw new Error('Columnas de movimientos no encontradas: ' + faltantes.join(', '));
+    }
+    const filas = [];
+    for (let i = filaCab + 1; i < aoa.length; i++) {
+      const r = aoa[i];
+      if (!r || r.every(x => x == null || String(x).trim() === '')) continue;
+      const f = fecha(c.fecha !== -1 ? r[c.fecha] : null);
+      filas.push({
+        codigo: String(r[c.codigo] ?? '').trim(),
+        descripcion: c.descripcion !== -1 ? String(r[c.descripcion] ?? '').trim() : '',
+        fecha: f,
+        mes: mesKey(f),
+        tComp: c.tComp !== -1 ? String(r[c.tComp] ?? '').trim().toUpperCase() : '',
+        codDep: c.codDep !== -1 ? String(r[c.codDep] ?? '').trim() : '',
+        origen: c.origen !== -1 ? String(r[c.origen] ?? '').trim() : '',
+        entrada: num(r[c.entrada]),
+        salida: num(r[c.salida]),
+        saldo: c.saldo !== -1 ? num(r[c.saldo]) : 0
+      });
+    }
+    if (!filas.length) throw new Error('El archivo de movimientos no contiene filas de datos.');
+    return filas;
+  }
+
+  function aCostos(aoa, filaCab) {
+    const headers = aoa[filaCab];
+    const cCodigo = buscarCol(headers, ['codigo']);
+    const cDesc = buscarCol(headers, ['descripcion']);
+    if (cCodigo === -1) throw new Error('Columna "Código de artículo" no encontrada.');
+    const colsCosto = FUENTES_COSTO
+      .map(f => ({ ...f, idx: buscarCol(headers, f.candidatos) }))
+      .filter(f => f.idx !== -1);
+    if (!colsCosto.length) {
+      throw new Error('No se encontraron columnas de costo (reposición / última compra / standard).');
+    }
+    const mapa = {};
+    let conCosto = 0;
+    for (let i = filaCab + 1; i < aoa.length; i++) {
+      const r = aoa[i];
+      if (!r || r.every(x => x == null || String(x).trim() === '')) continue;
+      const codigo = String(r[cCodigo] ?? '').trim();
+      if (!codigo) continue;
+      for (const f of colsCosto) {
+        const v = num(r[f.idx]);
+        if (v > 0 && !mapa[codigo]) {
+          mapa[codigo] = { costo: v, fuente: f.etiqueta };
+          conCosto++;
+          break;
+        }
+      }
+    }
+    if (!conCosto) throw new Error('Ningún artículo tiene costo mayor a cero.');
+    return { mapa, conCosto };
+  }
+
+  // ============================================
+  // LECTURA DE ARCHIVOS (CSV / XLSX / XLS)
+  // ============================================
+
+  function decodificarTexto(buffer) {
+    try {
+      return new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+    } catch (e) {
+      return new TextDecoder('windows-1252').decode(buffer);
+    }
+  }
+
+  function detectarDelimitador(linea) {
+    const candidatos = [';', '\t', ','];
+    let mejor = ';', max = 0;
+    for (const d of candidatos) {
+      const n = linea.split(d).length;
+      if (n > max) { max = n; mejor = d; }
+    }
+    return mejor;
+  }
+
+  function partirLineaCSV(linea, delim) {
+    const out = [];
+    let cur = '', enComillas = false;
+    for (let i = 0; i < linea.length; i++) {
+      const ch = linea[i];
+      if (ch === '"') {
+        if (enComillas && linea[i + 1] === '"') { cur += '"'; i++; }
+        else enComillas = !enComillas;
+      } else if (ch === delim && !enComillas) {
+        out.push(cur); cur = '';
+      } else cur += ch;
+    }
+    out.push(cur);
+    return out.map(s => s.trim());
+  }
+
+  function csvAAoa(texto) {
+    const lineas = texto.split(/\r\n|\n|\r/).filter(l => l.trim() !== '');
+    if (!lineas.length) throw new Error('El archivo CSV está vacío.');
+    const delim = detectarDelimitador(lineas[0]);
+    return lineas.map(l => partirLineaCSV(l, delim));
+  }
+
+  async function cargarArchivo(file) {
+    const buffer = await file.arrayBuffer();
+    const nombre = file.name.toLowerCase();
+    let aoa, origenHoja = null;
+
+    if (nombre.endsWith('.csv') || nombre.endsWith('.txt')) {
+      aoa = csvAAoa(decodificarTexto(buffer));
+    } else if (nombre.endsWith('.xlsx') || nombre.endsWith('.xls')) {
+      if (typeof XLSX === 'undefined') {
+        throw new Error('La librería SheetJS no está cargada (revisá tu conexión a internet).');
+      }
+      const wb = XLSX.read(new Uint8Array(buffer), { type: 'array', cellDates: true });
+      let mejor = null;
+      for (const nombreHoja of wb.SheetNames) {
+        const hoja = XLSX.utils.sheet_to_json(wb.Sheets[nombreHoja], { header: 1, raw: true, defval: null });
+        const det = detectarFilaCabecera(hoja);
+        if (det.tipo && (!mejor || det.fila >= 0)) {
+          const score = puntuarHeaders(hoja[det.fila])[det.tipo];
+          if (!mejor || score > mejor.score) {
+            mejor = { hoja: hoja, filaCab: det.fila, tipo: det.tipo, score, nombreHoja };
+          }
+        }
+      }
+      if (!mejor) {
+        throw new Error('No se pudo reconocer el tipo de datos. Hojas: ' + wb.SheetNames.join(', '));
+      }
+      aoa = mejor.hoja;
+      origenHoja = mejor.nombreHoja;
+    } else {
+      throw new Error('Formato no soportado. Usá .xlsx, .xls o .csv');
+    }
+
+    const det = detectarFilaCabecera(aoa);
+    if (!det.tipo) {
+      throw new Error('No se reconoció el tipo de archivo (ventas, movimientos de stock o precios de costos).');
+    }
+
+    let filas, extra = {};
+    if (det.tipo === 'ventas') filas = aVentas(aoa, det.fila);
+    else if (det.tipo === 'movimientos') filas = aMovimientos(aoa, det.fila);
+    else {
+      const res = aCostos(aoa, det.fila);
+      filas = res.mapa;
+      extra.conCosto = res.conCosto;
+    }
+
+    const meta = {
+      nombre: file.name,
+      tipo: det.tipo,
+      hoja: origenHoja,
+      filas: det.tipo === 'costos' ? extra.conCosto : filas.length,
+      fechaCarga: new Date().toISOString()
+    };
+
+    asignarDatos(det.tipo, filas, meta);
+    return { tipo: det.tipo, meta };
+  }
+
+  // ============================================
+  // ESTADO Y PERSISTENCIA
+  // ============================================
+
+  function storageDisponible() {
+    try {
+      const k = '__test__';
+      localStorage.setItem(k, '1');
+      localStorage.removeItem(k);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function asignarDatos(tipo, filas, meta) {
+    state[tipo] = filas;
+    state.meta[tipo] = meta;
+    if (tipo === 'costos') state.costos = filas;
+    persistir(tipo);
+    state.modo = 'real';
+  }
+
+  function persistir(tipo) {
+    if (!storageDisponible()) return;
+    try {
+      localStorage.setItem(STORAGE_PREFIX + CLAVES[tipo], JSON.stringify({
+        filas: state[tipo],
+        meta: state.meta[tipo]
+      }));
+      state.avisoCuota = false;
+    } catch (e) {
+      // Cuota excedida (~5MB): los datos funcionan en memoria pero no persisten
+      console.warn('No se pudo guardar en localStorage:', e);
+      state.avisoCuota = true;
+    }
+  }
+
+  function restaurar(tipo) {
+    if (!storageDisponible()) return false;
+    try {
+      const raw = localStorage.getItem(STORAGE_PREFIX + CLAVES[tipo]);
+      if (!raw) return false;
+      const obj = JSON.parse(raw);
+      if (!obj || !obj.filas) return false;
+      if (tipo === 'costos') state.costos = obj.filas;
+      else {
+        state[tipo] = obj.filas;
+        for (const f of state[tipo]) {
+          if (f.fecha && typeof f.fecha === 'string') f.fecha = fecha(f.fecha);
+        }
+      }
+      state.meta[tipo] = obj.meta || null;
+      return true;
+    } catch (e) {
+      console.warn('Error restaurando ' + tipo, e);
+      return false;
+    }
+  }
+
+  function borrarStorage() {
+    if (!storageDisponible()) return;
+    for (const k of Object.values(CLAVES)) {
+      localStorage.removeItem(STORAGE_PREFIX + k);
+    }
+  }
+
+  // ============================================
+  // DATOS DEMO (fallback)
+  // ============================================
+
+  function crearDemo() {
+    const productos = [
+      { cod: 'D001', desc: 'Deco Latex Int Bco 20L', lu: 20, precio: 45310, costo: 31500 },
+      { cod: 'T001', desc: 'Terplast Revoque Acr Bco 25Kg', lu: 25, precio: 82526, costo: 58000 },
+      { cod: 'T002', desc: 'Terplast Roman Medio Bco 25kg', lu: 25, precio: 79914, costo: 56000 },
+      { cod: 'P001', desc: 'Pival Latex Ext Int MateBco20L', lu: 20, precio: 44910, costo: 31000 },
+      { cod: 'TS01', desc: 'Tersinol Latex Int Mate Bco20L', lu: 20, precio: 56990, costo: 40000 },
+      { cod: 'M001', desc: 'Multicolor Látex Ext-Int Bco 25kg', lu: 25, precio: 67682, costo: 47000 },
+      { cod: 'D002', desc: 'Deco Latex Ext Int Bco 20L', lu: 20, precio: 46995, costo: 33000 }
+    ];
+    const clientes = ['CONSUMIDOR FINAL', 'CASAL DUO SRL', 'Hogar y Obras', 'Tiburon', 'Accesorios'];
+    const clasif = ['Hogar y Obras', 'Revoques y masillas', 'Tiburon', 'Accesorios', 'Diluyentes'];
+    const ventas = [];
+    let seed = 7;
+    const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+    for (let m = 0; m < 6; m++) {
+      for (const p of productos) {
+        const cant = 2 + Math.floor(rnd() * 8);
+        const total = cant * p.precio * (0.9 + rnd() * 0.2);
+        ventas.push({
+          codigo: p.cod,
+          descripcion: p.desc,
+          litrosUnidad: p.lu,
+          cantidad: cant,
+          litrosTotales: cant * p.lu,
+          total: Math.round(total * 100) / 100,
+          cliente: clientes[Math.floor(rnd() * clientes.length)],
+          clasificacion: clasif[Math.floor(rnd() * clasif.length)],
+          fecha: new Date(2026, m, 3 + Math.floor(rnd() * 25)),
+          mes: '2026-' + String(m + 1).padStart(2, '0'),
+          tipo: 'FAC'
+        });
+      }
+    }
+    const deps = ['02', '03', '04'];
+    const movimientos = [];
+    for (let m = 0; m < 6; m++) {
+      deps.forEach((dep, di) => {
+        movimientos.push({
+          codigo: productos[di].cod,
+          descripcion: productos[di].desc,
+          fecha: new Date(2026, m, 5),
+          mes: '2026-' + String(m + 1).padStart(2, '0'),
+          tComp: 'ECA', codDep: dep, origen: 'STOCK',
+          entrada: 40 + di * 10, salida: 0, saldo: 100 + di * 20
+        });
+        movimientos.push({
+          codigo: productos[di].cod,
+          descripcion: productos[di].desc,
+          fecha: new Date(2026, m, 18),
+          mes: '2026-' + String(m + 1).padStart(2, '0'),
+          tComp: 'FAC', codDep: dep, origen: 'VENTAS',
+          entrada: 0, salida: 15 + di * 5, saldo: 60 + di * 10
+        });
+      });
+    }
+    const costos = {};
+    for (const p of productos) costos[p.cod] = { costo: p.costo, fuente: 'Reposición' };
+    return { ventas, movimientos, costos };
+  }
+
+  function cargarDemo() {
+    const demo = crearDemo();
+    state.ventas = demo.ventas;
+    state.movimientos = demo.movimientos;
+    state.costos = demo.costos;
+    state.meta = { ventas: null, movimientos: null, costos: null };
+    state.modo = 'demo';
+  }
+
+  function restablecerDemo() {
+    borrarStorage();
+    cargarDemo();
+  }
+
+  function init() {
+    const cargados = ['ventas', 'movimientos', 'costos'].map(restaurar);
+    if (cargados.some(Boolean)) {
+      state.modo = 'real';
+    } else {
+      cargarDemo();
+    }
+    return estadoResumen();
+  }
+
+  function estadoResumen() {
+    return {
+      modo: state.modo,
+      meta: { ...state.meta },
+      tiene: {
+        ventas: state.ventas.length > 0,
+        movimientos: state.movimientos.length > 0,
+        costos: Object.keys(state.costos).length > 0
+      }
+    };
+  }
+
+  // ============================================
+  // CÁLCULOS
+  // ============================================
+
+  function nombreDeposito(code) {
+    return NOMBRES_DEPOSITOS[code] || ('Depósito ' + code);
+  }
+
+  function calcular(filtros) {
+    filtros = filtros || {};
+    const mesFiltro = filtros.mes || 'todos';
+    const depFiltro = filtros.deposito || 'todos';
+    const metrica = filtros.metrica || 'facturacion';
+
+    const alertas = [];
+    const hayCostos = Object.keys(state.costos).length > 0;
+    if (state.avisoCuota) {
+      alertas.push('Los datos cargados superan el límite de almacenamiento del navegador: funcionarán en esta sesión, pero no persistirán si cerrás la página. Volvé a cargar los archivos la próxima vez.');
+    }
+
+    // ---- meses disponibles ----
+    const mesesSet = new Set();
+    for (const v of state.ventas) if (v.mes) mesesSet.add(v.mes);
+    for (const m of state.movimientos) if (m.mes) mesesSet.add(m.mes);
+    const meses = [...mesesSet].sort().map(k => ({ key: k, label: etiquetaMes(k) }));
+
+    // ---- depósitos disponibles ----
+    const depsSet = new Set();
+    for (const m of state.movimientos) if (m.codDep) depsSet.add(m.codDep);
+    const depositos = [...depsSet].sort().map(c => ({ code: c, label: nombreDeposito(c) }));
+
+    // ---- filtrado ----
+    const ventasF = state.ventas.filter(v =>
+      (mesFiltro === 'todos' || v.mes === mesFiltro));
+    const movsF = state.movimientos.filter(m =>
+      (mesFiltro === 'todos' || m.mes === mesFiltro) &&
+      (depFiltro === 'todos' || m.codDep === depFiltro));
+
+    // ---- KPI: ventas ----
+    const totalVentas = ventasF.reduce((s, v) => s + v.total, 0);
+    const unidadesVendidas = ventasF.reduce((s, v) => s + v.cantidad, 0);
+    const litrosVendidos = ventasF.reduce((s, v) => s + v.litrosTotales, 0);
+
+    // ---- unidades movidas (excluyendo transferencias internas) ----
+    let unidadesEntrada = 0, unidadesSalida = 0;
+    for (const m of movsF) {
+      if (TIPOS_TRANSFERENCIA.includes(m.tComp)) continue;
+      if (m.entrada > 0) unidadesEntrada += m.entrada;
+      if (m.salida > 0) unidadesSalida += m.salida;
+    }
+
+    // ---- KPI: compras (entradas excluyendo transferencias internas) ----
+    let compras = null;
+    if (hayCostos) {
+      compras = 0;
+      for (const m of movsF) {
+        if (m.entrada > 0 && !TIPOS_TRANSFERENCIA.includes(m.tComp)) {
+          const c = state.costos[m.codigo];
+          if (c) compras += m.entrada * c.costo;
+        }
+      }
+    } else {
+      alertas.push('Precios de costos sin cargar: compras y stock sin valorizar.');
+    }
+
+    // ---- KPI: margen bruto ----
+    let margenPct = null, ventaConCosto = 0, margenAbs = 0, ventasSinCosto = 0;
+    if (hayCostos) {
+      for (const v of ventasF) {
+        const c = state.costos[v.codigo];
+        if (c) {
+          ventaConCosto += v.total;
+          margenAbs += v.total - c.costo * v.cantidad;
+        } else ventasSinCosto += v.total;
+      }
+      if (ventaConCosto > 0) margenPct = (margenAbs / ventaConCosto) * 100;
+      if (ventasSinCosto > 0) {
+        alertas.push('$ ' + fmtMiles(ventasSinCosto) + ' de facturación sin costo asignado fue excluida del cálculo de margen.');
+      }
+    }
+
+    // ---- KPI: stock valorizado (último saldo por artículo+depósito) ----
+    const ultimoSaldo = new Map();
+    for (let i = 0; i < state.movimientos.length; i++) {
+      const m = state.movimientos[i];
+      if (depFiltro !== 'todos' && m.codDep !== depFiltro) continue;
+      const key = m.codigo + '|' + m.codDep;
+      const previo = ultimoSaldo.get(key);
+      if (!previo || (m.fecha && previo.fecha && m.fecha >= previo.fecha)) {
+        ultimoSaldo.set(key, m);
+      }
+    }
+    let stockValorizado = null;
+    const porDeposito = {};
+    if (hayCostos) {
+      stockValorizado = 0;
+      for (const [, m] of ultimoSaldo) {
+        const c = state.costos[m.codigo];
+        if (c && m.saldo) {
+          const val = m.saldo * c.costo;
+          stockValorizado += val;
+          porDeposito[m.codDep] = (porDeposito[m.codDep] || 0) + val;
+        }
+      }
+    }
+
+    // ---- gráfico: entradas vs salidas mensual ----
+    const mesesGrafico = mesFiltro === 'todos'
+      ? meses.filter(m => state.movimientos.some(x => x.mes === m.key))
+      : meses.filter(m => m.key === mesFiltro);
+    const esLabels = mesesGrafico.map(m => etiquetaMes(m.key));
+    const esEntradas = mesesGrafico.map(m =>
+      movsF.filter(x => x.mes === m.key).reduce((s, x) => s + x.entrada, 0));
+    const esSalidas = mesesGrafico.map(m =>
+      movsF.filter(x => x.mes === m.key).reduce((s, x) => s + x.salida, 0));
+
+    // ---- gráfico: distribución por depósito (stock valorizado) ----
+    const distLabels = Object.keys(porDeposito).sort().map(nombreDeposito);
+    const distDatos = Object.keys(porDeposito).sort().map(k => Math.round(porDeposito[k]));
+
+    // ---- top productos según métrica ----
+    const agg = new Map();
+    for (const v of ventasF) {
+      const k = v.codigo + '|' + v.descripcion;
+      if (!agg.has(k)) agg.set(k, { codigo: v.codigo, descripcion: v.descripcion, clasificacion: v.clasificacion, litros: 0, unidades: 0, total: 0 });
+      const a = agg.get(k);
+      a.litros += v.litrosTotales;
+      a.unidades += v.cantidad;
+      a.total += v.total;
+    }
+    const productosAgg = [...agg.values()];
+
+    // ---- gráfico: ventas por clasificación ----
+    const aggClas = new Map();
+    for (const v of ventasF) {
+      aggClas.set(v.clasificacion, (aggClas.get(v.clasificacion) || 0) + v.total);
+    }
+    const porClasificacion = {
+      labels: [...aggClas.keys()],
+      datos: [...aggClas.values()].map(v => Math.round(v))
+    };
+    const campoMetrica = metrica === 'litros' ? 'litros' : metrica === 'unidades' ? 'unidades' : 'total';
+    const topProductos = [...productosAgg]
+      .sort((a, b) => b[campoMetrica] - a[campoMetrica])
+      .slice(0, 5);
+
+    // ---- gráfico: evolución mensual de ventas ----
+    const evoLabels = (mesFiltro === 'todos' ? meses : meses.filter(m => m.key === mesFiltro))
+      .filter(m => state.ventas.some(v => v.mes === m.key))
+      .map(m => etiquetaMes(m.key));
+    const evoDatos = (mesFiltro === 'todos' ? meses : meses.filter(m => m.key === mesFiltro))
+      .filter(m => state.ventas.some(v => v.mes === m.key))
+      .map(m => Math.round(state.ventas.filter(v => v.mes === m.key).reduce((s, v) => s + v.total, 0)));
+
+    // ---- comparativo anual por mes ----
+    const anios = new Set(meses.map(m => m.key.split('-')[0]));
+    const aniosArr = [...anios].sort();
+    const NOMBRES_CORTOS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+    const comparativoAnual = {
+      disponible: aniosArr.length > 1,
+      labels: NOMBRES_CORTOS,
+      datasets: aniosArr.map(a => ({
+        label: a,
+        datos: NOMBRES_CORTOS.map((_, i) => Math.round(
+          state.ventas
+            .filter(v => v.mes === a + '-' + String(i + 1).padStart(2, '0'))
+            .reduce((s, v) => s + v.total, 0)
+        ))
+      }))
+    };
+
+    // ---- tabla: detalle por producto ----
+    const tabla = productosAgg
+      .map(p => {
+        const c = hayCostos ? state.costos[p.codigo] : null;
+        const margen = (c && p.total > 0)
+          ? ((p.total - c.costo * p.unidades) / p.total) * 100
+          : null;
+        return {
+          producto: p.descripcion,
+          clasificacion: p.clasificacion,
+          litros: p.litros,
+          unidades: p.unidades,
+          facturacion: p.total,
+          porcentaje: totalVentas > 0 ? (p.total / totalVentas) * 100 : 0,
+          margenPct: margen
+        };
+      })
+      .sort((a, b) => b.facturacion - a.facturacion);
+
+    // ---- margen por producto (top 5 en $) ----
+    const margenProductos = productosAgg
+      .map(p => {
+        const c = state.costos[p.codigo];
+        return { descripcion: p.descripcion, margen: c ? p.total - c.costo * p.unidades : 0 };
+      })
+      .filter(p => p.margen > 0)
+      .sort((a, b) => b.margen - a.margen)
+      .slice(0, 5);
+
+    return {
+      modo: state.modo,
+      meta: state.meta,
+      tiene: estadoResumen().tiene,
+      meses, depositos,
+      filtrosAplicados: { mes: mesFiltro, deposito: depFiltro, metrica },
+      kpis: {
+        ventas: totalVentas,
+        compras,
+        margenPct,
+        stockValorizado,
+        unidadesVendidas,
+        litrosVendidos,
+        unidadesEntrada,
+        unidadesSalida,
+        registrosVentas: ventasF.length
+      },
+      charts: {
+        entradasSalidas: { labels: esLabels, entradas: esEntradas, salidas: esSalidas },
+        distribucionDepositos: { labels: distLabels, datos: distDatos },
+        porClasificacion,
+        topProductos: {
+          labels: topProductos.map(p => truncar(p.descripcion, 25)),
+          datos: topProductos.map(p => Math.round(p[campoMetrica] * 100) / 100),
+          metrica
+        },
+        evolucion: { labels: evoLabels, datos: evoDatos },
+        margenProductos: {
+          labels: margenProductos.map(p => truncar(p.descripcion, 25)),
+          datos: margenProductos.map(p => Math.round(p.margen))
+        },
+        comparativoAnual
+      },
+      tabla,
+      alertas
+    };
+  }
+
+  // ============================================
+  // API PÚBLICA
+  // ============================================
+
+  return {
+    init,
+    cargarArchivo,
+    calcular,
+    restablecerDemo,
+    estadoResumen,
+    etiquetaMes,
+    fmtMiles,
+    nombreDeposito,
+    _internos: {
+      norm, num, fecha, detectarTipo, detectarFilaCabecera, csvAAoa,
+      aVentas, aMovimientos, aCostos, puntuarHeaders
+    }
+  };
+})();

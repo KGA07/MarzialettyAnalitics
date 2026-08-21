@@ -1,0 +1,18 @@
+{
+  "name": "Marzialetty Analitic - Portal de Inteligencia Empresarial",
+  "short_name": "MA Analitic",
+  "description": "Análisis de ventas, costos, stock y dashboard integral con exportación a Excel",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#2d3436",
+  "theme_color": "#2d3436",
+  "lang": "es",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

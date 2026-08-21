@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Dashboard de Ventas, Compras y Stock con carga de archivos propia">
+  <meta property="og:title" content="Dashboard Integral · Marzialetty Analitic">
+  <meta property="og:description" content="Ventas + Compras + Stock en un solo tablero: KPIs, comparativos y exportación a Excel con gráficos incluidos.">
+  <meta property="og:type" content="website">
+  <title>Dashboard Analítico - Marzialetty Analitic</title>
+  <!-- Orden clave: primero el CSS global del sitio y ÚLTIMO el del módulo,
+       así los estilos propios del dashboard (.hero-title blanco, .section-title
+       de tarjeta, etc.) prevalecen sobre los genéricos del portal -->
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="dashboard.css">
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#2d3436">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+</head>
+<body>
+  <!-- HEADER GLOBAL -->
+  <header class="main-header">
+    <div class="header-container">
+      <a href="../index.html" class="logo">
+        <svg class="logo-icon" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M20 4L4 12V28L20 36L36 28V12L20 4Z" fill="#f1c40f" stroke="#2d3436" stroke-width="2"/>
+          <path d="M20 14L10 19V29L20 34L30 29V19L20 14Z" fill="#2d3436"/>
+          <circle cx="20" cy="24" r="4" fill="#f1c40f"/>
+        </svg>
+        <span class="logo-text">Marzialetty<span class="highlight">Analitic</span></span>
+      </a>
+      
+      <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Menú">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+      </button>
+
+      <nav class="main-nav" id="mainNav">
+        <a href="../index.html" class="nav-link">Inicio</a>
+        <a href="../ventas/ventas.html" class="nav-link">Ventas</a>
+        <a href="../costos/costos.html" class="nav-link">Costos</a>
+        <a href="../stock/stock.html" class="nav-link">Stock</a>
+        <a href="dashboard.html" class="nav-link active">Dashboard</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="container">
+    <!-- HERO SECTION -->
+    <div class="dashboard-hero">
+      <div class="hero-content">
+        <div class="hero-badge"> Reporte Ejecutivo</div>
+        <h1 class="hero-title">Ventas, Compras y Stock</h1>
+        <p class="hero-subtitle" id="heroSubtitulo">Análisis de desempeño basado en tus archivos cargados</p>
+        <div class="hero-actions">
+          <button class="btn btn-primary" id="btnExportar">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            Exportar Dashboard a Excel
+          </button>
+          <button class="btn btn-secondary" id="btnImprimir">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="6 9 6 2 18 2 18 9"></polyline>
+              <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+              <rect x="6" y="14" width="12" height="8"></rect>
+            </svg>
+            Imprimir Reporte
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- CARGA DE DATOS -->
+    <div class="card upload-card" id="uploadCard">
+      <div class="section-title">
+        <span class="icon">📁</span>
+        Carga de Datos
+      </div>
+      <p class="upload-hint">
+        Arrastrá tus archivos de Tango (.xlsx, .xls o .csv) a las zonas correspondientes o hacé clic en ellas.
+        El tipo de archivo se detecta automáticamente por sus columnas.
+      </p>
+      <div class="upload-grid">
+        <div class="drop-zone" data-tipo="ventas" role="button" tabindex="0">
+          <div class="drop-icon">🧾</div>
+          <div class="drop-title">Ventas</div>
+          <div class="drop-status">Arrastrá el archivo o hacé clic</div>
+        </div>
+        <div class="drop-zone" data-tipo="movimientos" role="button" tabindex="0">
+          <div class="drop-icon">📦</div>
+          <div class="drop-title">Movimientos de Stock</div>
+          <div class="drop-status">Arrastrá el archivo o hacé clic</div>
+        </div>
+        <div class="drop-zone" data-tipo="costos" role="button" tabindex="0">
+          <div class="drop-icon">🏷️</div>
+          <div class="drop-title">Precios de Costos</div>
+          <div class="drop-status">Arrastrá el archivo o hacé clic</div>
+        </div>
+      </div>
+      <input type="file" id="inputArchivoOculto" accept=".xlsx,.xls,.csv,.txt" multiple hidden>
+      <div class="upload-footer">
+        <span id="modoDatos" class="modo-badge demo">● Datos de ejemplo</span>
+        <span id="hintArchivos" class="upload-hint-inline"></span>
+        <button id="btnRestablecerDemo" class="btn btn-secondary btn-sm">↺ Restablecer datos de ejemplo</button>
+      </div>
+    </div>
+
+    <div id="bannerDemo" class="alerta alerta-info">
+      ℹ️ Estás viendo <strong>datos de ejemplo</strong>. Cargá tus archivos arriba para que todos los KPIs y gráficos se calculen con tus datos reales.
+    </div>
+
+    <div id="alertasDatos"></div>
+
+    <!-- FILTROS -->
+    <div class="card filters-card">
+      <div class="section-title">
+        <span class="icon">🔍</span>
+        Filtros del Dashboard
+      </div>
+      <div class="filters">
+        <div class="filter-group">
+          <label>Período</label>
+          <select id="filterPeriodo">
+            <option value="todos">Todos los períodos</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>Depósito / Sucursal</label>
+          <select id="filterSucursal">
+            <option value="todos">Todos los depósitos</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>Métrica Principal</label>
+          <select id="filterMetrica">
+            <option value="facturacion">Facturación ($)</option>
+            <option value="litros">Litros Vendidos</option>
+            <option value="unidades">Unidades</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- KPIs -->
+    <div class="kpi-grid" id="kpiSection">
+      <div class="kpi-card">
+        <div class="kpi-icon">💰</div>
+        <div class="kpi-label">Total Ventas</div>
+        <div class="kpi-value" id="kpiVentas">—</div>
+        <div class="kpi-trend neutral" id="kpiTrendVentas"></div>
+      </div>
+      <div class="kpi-card highlight">
+        <div class="kpi-icon">🛒</div>
+        <div class="kpi-label">Compras Valorizadas</div>
+        <div class="kpi-value" id="kpiCompras">—</div>
+        <div class="kpi-trend neutral" id="kpiTrendCompras"></div>
+      </div>
+      <div class="kpi-card success">
+        <div class="kpi-icon">📊</div>
+        <div class="kpi-label">Margen Bruto</div>
+        <div class="kpi-value" id="kpiMargen">—</div>
+        <div class="kpi-trend neutral" id="kpiTrendMargen"></div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-icon">🏬</div>
+        <div class="kpi-label">Stock Valorizado</div>
+        <div class="kpi-value" id="kpiStock">—</div>
+        <div class="kpi-trend neutral" id="kpiTrendStock"></div>
+      </div>
+    </div>
+
+    <!-- GRÁFICOS -->
+    <div id="graficosSection">
+    <div class="charts-grid">
+      <div class="chart-card large">
+        <div class="chart-header">
+          <h3>📈 Entradas vs Salidas Mensual</h3>
+          <div class="chart-legend-custom">
+            <span class="legend-item"><span class="legend-color" style="background: #00b894;"></span>Entradas</span>
+            <span class="legend-item"><span class="legend-color" style="background: #d63031;"></span>Salidas</span>
+          </div>
+        </div>
+        <div class="chart-container">
+          <canvas id="chartEntradasSalidas"></canvas>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-header">
+          <h3> Stock Valorizado por Depósito</h3>
+        </div>
+        <div class="chart-container">
+          <canvas id="chartSucursales"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- GRÁFICOS ROW 2 -->
+    <div class="charts-grid">
+      <div class="chart-card">
+        <div class="chart-header">
+          <h3>🏆 Top 5 Productos</h3>
+          <span class="metrica-actual" id="labelMetricaTop">Según métrica seleccionada</span>
+        </div>
+        <div class="chart-container">
+          <canvas id="chartTopProductos"></canvas>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-header">
+          <h3>💎 Top 5 Productos por Margen</h3>
+        </div>
+        <div class="chart-container">
+          <canvas id="chartTopMargen"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- GRÁFICOS ROW 3 - COMPARATIVO -->
+    <div class="charts-grid">
+      <div class="chart-card large">
+        <div class="chart-header">
+          <h3>📊 Comparativo Anual de Ventas</h3>
+        </div>
+        <div class="chart-container">
+          <canvas id="chartComparativo"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- GRÁFICOS ROW 4 -->
+    <div class="charts-grid">
+      <div class="chart-card">
+        <div class="chart-header">
+          <h3>📉 Evolución Mensual de Ventas</h3>
+        </div>
+        <div class="chart-container">
+          <canvas id="chartEvolucion"></canvas>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-header">
+          <h3>🎯 Ventas por Clasificación</h3>
+        </div>
+        <div class="chart-container">
+          <canvas id="chartClasificacion"></canvas>
+        </div>
+      </div>
+    </div>
+    </div>
+
+    <!-- TABLA DETALLADA -->
+    <div class="card table-card" id="tablaCard">
+      <div class="section-title">
+        <span class="icon">📋</span>
+        Detalle por Producto
+      </div>
+      <div class="table-actions">
+        <input type="text" id="searchTable" placeholder="🔍 Buscar producto..." class="search-input">
+        <select id="filterTableClasificacion" class="filter-select">
+          <option value="todas">Todas las clasificaciones</option>
+        </select>
+      </div>
+      <div class="table-wrapper">
+        <table id="tablaDashboard">
+          <thead>
+            <tr>
+              <th>Producto</th>
+              <th>Clasificación</th>
+              <th>Litros</th>
+              <th>Unidades</th>
+              <th>Facturación</th>
+              <th>% del Total</th>
+              <th>Margen %</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyDashboard"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- FOOTER DEL DASHBOARD -->
+    <div class="dashboard-footer">
+      <p id="footerPeriodo">📅 Período analizado: —</p>
+      <p id="footerActualizacion">🔄 Última actualización: — | Generado por Marzialetty Analitic v2.1</p>
+    </div>
+  </div>
+
+  <!-- CHAT WIDGET GLOBAL -->
+  <div class="chat-widget">
+    <button class="chat-toggle" id="chatToggle" aria-label="Abrir chat">
+      <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+      </svg>
+    </button>
+    <div class="chat-container" id="chatContainer">
+      <div class="chat-header">
+        <h3>Asistente IA - Groq</h3>
+        <button class="chat-close" id="chatClose">&times;</button>
+      </div>
+      <div class="chat-messages" id="chatMessages">
+        <div class="message bot-message">
+          <p>¡Hola! Soy tu asistente de análisis de dashboard. ¿En qué puedo ayudarte?</p>
+        </div>
+      </div>
+      <div class="chat-input-container">
+        <input type="text" id="chatInput" placeholder="Escribe tu consulta..." class="chat-input">
+        <button id="chatSend" class="chat-send">
+          <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="22" y1="2" x2="11" y2="13"></line>
+            <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/comun.js"></script>
+  <script src="data-manager.js"></script>
+  <script src="dashboard.js"></script>
+  <script src="../groq-chat.js"></script>
+</body>
+</html>

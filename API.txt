@@ -1,0 +1,15 @@
+IMPORTANTE - Configuración de la clave de Groq
+===============================================
+
+Por seguridad, la API key NUNCA debe guardarse en archivos del proyecto
+(API.txt, config.json, *.js del cliente) porque se sirven públicamente.
+
+La clave se configura SOLO como variable de entorno del servidor:
+
+  Vercel -> Tu proyecto -> Settings -> Environment Variables
+  Nombre:  GROQ_API_KEY
+  Valor:   (pegá acá tu clave desde https://console.groq.com/keys)
+
+Si la clave estuvo publicada alguna vez, ROTALA:
+entrá a https://console.groq.com/keys, generá una nueva y actualizá
+la variable de entorno en Vercel.

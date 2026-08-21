@@ -1,0 +1,168 @@
+{
+  "app": {
+    "name": "Análisis de Costos y Rentabilidad",
+    "version": "1.0.0",
+    "description": "Módulo de cálculo de costos y márgenes de ganancia",
+    "theme": {
+      "primary": "#2d3436",
+      "secondary": "#636e72",
+      "accent": "#f1c40f",
+      "success": "#00b894",
+      "danger": "#d63031",
+      "warning": "#fdcb6e"
+    }
+  },
+  "dataSources": {
+    "ventas": {
+      "file": "clasificador de ventas.xlsx",
+      "columns": {
+        "codigo": "Cód. Artículo",
+        "descripcion": "Descripción",
+        "clasificacion": "Clasificación",
+        "cantidad": "Cantidad",
+        "total": "Total",
+        "cliente": "Razón Social",
+        "fecha": "Fecha de emisión"
+      }
+    },
+    "costos": {
+      "file": "Precios para costos.xlsx",
+      "columns": {
+        "codigo": "Código de artículo",
+        "precioCosto": "Importe moneda corriente última compra"
+      }
+    }
+  },
+  "calculations": {
+    "precioVentaUnitario": "total / cantidad",
+    "totalCosto": "cantidad * precioCostoUnitario",
+    "ganancia": "totalVenta - totalCosto",
+    "margen": "(ganancia / totalVenta) * 100"
+  },
+  "filters": {
+    "clasificacion": {
+      "type": "select",
+      "label": "Clasificación",
+      "dynamic": true
+    },
+    "cliente": {
+      "type": "select",
+      "label": "Cliente",
+      "dynamic": true
+    },
+    "margenMinimo": {
+      "type": "number",
+      "label": "Margen Mínimo (%)",
+      "min": 0,
+      "max": 100
+    },
+    "fechaDesde": {
+      "type": "date",
+      "label": "Fecha Desde"
+    },
+    "fechaHasta": {
+      "type": "date",
+      "label": "Fecha Hasta"
+    },
+    "busqueda": {
+      "type": "text",
+      "label": "Búsqueda Producto",
+      "placeholder": "Buscar..."
+    }
+  },
+  "kpis": [
+    {
+      "id": "kpiVentas",
+      "label": "Total Ventas",
+      "calculation": "sum(totalVenta)",
+      "format": "currency",
+      "icon": "💰"
+    },
+    {
+      "id": "kpiCostos",
+      "label": "Total Costos",
+      "calculation": "sum(totalCosto)",
+      "format": "currency",
+      "icon": "",
+      "highlight": true
+    },
+    {
+      "id": "kpiGanancia",
+      "label": "Ganancia Bruta",
+      "calculation": "sum(totalVenta) - sum(totalCosto)",
+      "format": "currency",
+      "icon": "📈",
+      "conditionalColor": true
+    },
+    {
+      "id": "kpiMargen",
+      "label": "Margen Promedio",
+      "calculation": "(sum(ganancia) / sum(totalVenta)) * 100",
+      "format": "percentage",
+      "icon": "📊"
+    }
+  ],
+  "charts": [
+    {
+      "id": "chartMargenClas",
+      "title": "Margen por Clasificación",
+      "type": "bar",
+      "groupField": "clasificacion",
+      "valueField": "margen",
+      "aggregation": "average"
+    },
+    {
+      "id": "chartVentasCostos",
+      "title": "Ventas vs Costos",
+      "type": "doughnut",
+      "data": [
+        {"label": "Ventas", "field": "totalVenta", "aggregation": "sum"},
+        {"label": "Costos", "field": "totalCosto", "aggregation": "sum"}
+      ]
+    },
+    {
+      "id": "chartTopRentables",
+      "title": "Top 10 Productos Más Rentables",
+      "type": "bar",
+      "sortBy": "ganancia",
+      "order": "desc",
+      "limit": 10,
+      "horizontal": true
+    },
+    {
+      "id": "chartDistribucionMargen",
+      "title": "Distribución de Márgenes",
+      "type": "pie",
+      "ranges": [
+        {"label": "Negativo", "min": -100, "max": 0},
+        {"label": "0-20%", "min": 0, "max": 20},
+        {"label": "20-40%", "min": 20, "max": 40},
+        {"label": "40-60%", "min": 40, "max": 60},
+        {"label": "+60%", "min": 60, "max": 100}
+      ]
+    }
+  ],
+  "table": {
+    "columns": [
+      {"field": "codigo", "label": "Cód.", "width": "80px"},
+      {"field": "descripcion", "label": "Producto", "width": "auto"},
+      {"field": "clasificacion", "label": "Clasificación", "width": "120px"},
+      {"field": "cantidad", "label": "Cantidad", "width": "100px", "format": "number"},
+      {"field": "precioVentaUnit", "label": "Precio Venta Unit.", "width": "120px", "format": "currency"},
+      {"field": "precioCostoUnit", "label": "Precio Costo Unit.", "width": "120px", "format": "currency"},
+      {"field": "totalVenta", "label": "Total Ventas", "width": "120px", "format": "currency", "class": "total-ventas-cell"},
+      {"field": "totalCosto", "label": "Total Costos", "width": "120px", "format": "currency", "class": "total-costos-cell"},
+      {"field": "ganancia", "label": "Ganancia", "width": "120px", "format": "currency", "class": "ganancia-cell", "conditionalColor": true},
+      {"field": "margen", "label": "Margen %", "width": "100px", "format": "percentage", "conditionalColor": true},
+      {"field": "cliente", "label": "Cliente", "width": "auto"},
+      {"field": "fecha", "label": "Fecha", "width": "100px"}
+    ],
+    "maxRows": 500
+  },
+  "export": {
+    "enabled": true,
+    "format": "xlsx",
+    "filename": "analisis_costos_rentabilidad.xlsx",
+    "columns": ["codigo", "descripcion", "clasificacion", "cantidad", "precioVentaUnit", "precioCostoUnit", "totalVenta", "totalCosto", "ganancia", "margen", "cliente", "fecha"]
+  }
+}

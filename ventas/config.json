@@ -1,0 +1,200 @@
+{
+  "app": {
+    "name": "Analizador de Ventas",
+    "version": "2.0.0",
+    "description": "Sistema de análisis y cálculo de litros por venta",
+    "author": "Desarrollo Web Profesional",
+    "theme": {
+      "primary": "#2d3436",
+      "secondary": "#636e72",
+      "accent": "#f1c40f",
+      "accentDark": "#e6b800",
+      "background": "#f8f9fa"
+    }
+  },
+  "data": {
+    "columns": {
+      "codigo": "Cód. Artículo",
+      "descripcion": "Descripción",
+      "descripcionAdicional": "Descripción Adicional",
+      "sinonimo": "Sinónimo",
+      "clasificacion": "Clasificación",
+      "cantidad": "Cantidad",
+      "total": "Total",
+      "totalBruto": "Total bruto",
+      "razonSocial": "Razón Social",
+      "fechaEmision": "Fecha de emisión",
+      "tipoComprobante": "Tipo de comprobante",
+      "nroComprobante": "Nro. comprobante"
+    },
+    "calculatedFields": {
+      "litrosTotales": {
+        "formula": "descripcionAdicional * cantidad",
+        "unit": "L",
+        "description": "Litros totales calculados multiplicando la descripción adicional por la cantidad"
+      }
+    },
+    "filters": {
+      "clasificacion": {
+        "type": "select",
+        "label": "Clasificación",
+        "options": [
+          "Hogar y Obras",
+          "Diluyentes",
+          "Accesorios",
+          "Revoques y masillas",
+          "Lijas",
+          "MMB",
+          "Doble A",
+          "Tiburon",
+          "Autopolish",
+          "Stretch"
+        ]
+      },
+      "cliente": {
+        "type": "select",
+        "label": "Razón Social (Cliente)",
+        "dynamic": true
+      },
+      "tipoComprobante": {
+        "type": "select",
+        "label": "Tipo de Comprobante",
+        "options": [
+          { "value": "FAC", "label": "Facturas" },
+          { "value": "N/C", "label": "Notas de Crédito" }
+        ]
+      },
+      "fechaDesde": {
+        "type": "date",
+        "label": "Fecha Desde"
+      },
+      "fechaHasta": {
+        "type": "date",
+        "label": "Fecha Hasta"
+      },
+      "busqueda": {
+        "type": "text",
+        "label": "Búsqueda Descripción",
+        "placeholder": "Buscar producto..."
+      }
+    }
+  },
+  "charts": [
+    {
+      "id": "chartClasificacion",
+      "title": "Litros por Clasificación",
+      "type": "bar",
+      "groupField": "clasificacion",
+      "valueField": "litros",
+      "color": "#f1c40f",
+      "horizontal": false
+    },
+    {
+      "id": "chartVentas",
+      "title": "Ventas por Clasificación",
+      "type": "doughnut",
+      "groupField": "clasificacion",
+      "valueField": "total",
+      "colors": ["#2d3436", "#636e72", "#f1c40f", "#e6b800", "#b2bec3", "#dfe6e9"]
+    },
+    {
+      "id": "chartClientes",
+      "title": "Top 10 Clientes por Litros",
+      "type": "bar",
+      "groupField": "cliente",
+      "valueField": "litros",
+      "color": "#e6b800",
+      "horizontal": true,
+      "topN": 10
+    },
+    {
+      "id": "chartFechas",
+      "title": "Ventas por Fecha",
+      "type": "line",
+      "groupField": "fecha",
+      "valueField": "total",
+      "color": "#2d3436",
+      "fill": true
+    },
+    {
+      "id": "chartProductos",
+      "title": "Top 10 Productos por Litros",
+      "type": "bar",
+      "groupField": "descripcion",
+      "valueField": "litros",
+      "color": "#636e72",
+      "horizontal": true,
+      "topN": 10
+    },
+    {
+      "id": "chartTipos",
+      "title": "Distribución por Tipo de Comprobante",
+      "type": "pie",
+      "groupField": "tipo",
+      "valueField": "total",
+      "colors": ["#f1c40f", "#2d3436", "#636e72", "#b2bec3"]
+    }
+  ],
+  "kpi": [
+    {
+      "id": "kpiRegistros",
+      "label": "Total Registros",
+      "field": "count",
+      "format": "number",
+      "highlight": false
+    },
+    {
+      "id": "kpiLitros",
+      "label": "Total Litros",
+      "field": "litros",
+      "format": "liters",
+      "highlight": true
+    },
+    {
+      "id": "kpiVentas",
+      "label": "Total Ventas",
+      "field": "total",
+      "format": "currency",
+      "highlight": false
+    },
+    {
+      "id": "kpiUnidades",
+      "label": "Unidades Vendidas",
+      "field": "cantidad",
+      "format": "number",
+      "highlight": false
+    }
+  ],
+  "export": {
+    "enabled": true,
+    "format": "xlsx",
+    "filename": "ventas_filtradas.xlsx",
+    "columns": [
+      "codigo",
+      "descripcion",
+      "descripcionAdicional",
+      "cantidad",
+      "litrosTotales",
+      "total",
+      "cliente",
+      "clasificacion",
+      "fecha",
+      "tipo"
+    ]
+  },
+  "table": {
+    "maxRows": 500,
+    "columns": [
+      { "field": "codigo", "label": "Cód.", "width": "80px" },
+      { "field": "descripcion", "label": "Descripción", "width": "auto" },
+      { "field": "descripcionAdicional", "label": "Desc. Adic. (L/un)", "width": "120px" },
+      { "field": "cantidad", "label": "Cantidad", "width": "100px" },
+      { "field": "litros", "label": "Litros Totales", "width": "130px", "highlight": true },
+      { "field": "total", "label": "Total ($)", "width": "120px" },
+      { "field": "cliente", "label": "Cliente", "width": "auto" },
+      { "field": "clasificacion", "label": "Clasificación", "width": "150px" },
+      { "field": "fecha", "label": "Fecha", "width": "100px" },
+      { "field": "tipo", "label": "Tipo", "width": "80px", "badge": true }
+    ]
+  }
+}

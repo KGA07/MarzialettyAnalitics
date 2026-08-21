@@ -1,0 +1,111 @@
+{
+  "app": {
+    "name": "Marzialetty Analitic",
+    "version": "2.2",
+    "description": "Portal de Inteligencia Empresarial",
+    "copyright": "© 2026 Marzialetty Analitic. Todos los derechos reservados."
+  },
+  "theme": {
+    "primary": {
+      "dark": "#2d3436",
+      "medium": "#636e72",
+      "light": "#b2bec3",
+      "lighter": "#dfe6e9"
+    },
+    "accent": {
+      "yellow": "#f1c40f",
+      "gold": "#e6b800"
+    },
+    "semantic": {
+      "success": "#00b894",
+      "danger": "#d63031",
+      "info": "#0984e3",
+      "warning": "#fdcb6e"
+    }
+  },
+  "navigation": {
+    "items": [
+      {
+        "label": "Inicio",
+        "path": "/",
+        "icon": "home"
+      },
+      {
+        "label": "Ventas",
+        "path": "/ventas",
+        "icon": "sales",
+        "module": "ventas"
+      },
+      {
+        "label": "Costos",
+        "path": "/costos",
+        "icon": "costs",
+        "module": "costos"
+      },
+      {
+        "label": "Stock",
+        "path": "/stock",
+        "icon": "stock",
+        "module": "stock"
+      },
+      {
+        "label": "Dashboard",
+        "path": "/dashboard",
+        "icon": "dashboard",
+        "module": "dashboard"
+      }
+    ]
+  },
+  "modules": {
+    "ventas": {
+      "title": "Análisis de Ventas",
+      "description": "Cargue el archivo de ventas facturadas para visualizar los litros vendidos por clasificación, top de clientes, tipos de comprobantes y la tendencia temporal.",
+      "icon": "sales",
+      "color": "#f1c40f",
+      "files": [
+        "clasificador de ventas.xlsx"
+      ]
+    },
+    "costos": {
+      "title": "Análisis de Costos",
+      "description": "Cruce la facturación de ventas con el listado de costos para obtener el margen promedio, ganancia bruta y detectar de forma condicional productos no rentables.",
+      "icon": "costs",
+      "color": "#00b894",
+      "files": [
+        "clasificador de ventas.xlsx",
+        "Precios para costos.xlsx"
+      ]
+    },
+    "stock": {
+      "title": "Análisis de Stock",
+      "description": "Importe los movimientos de almacenes para auditar entradas vs salidas por depósito, saldo remanente actual por artículo y históricos de evolución.",
+      "icon": "stock",
+      "color": "#0984e3",
+      "files": [
+        "Movimientos de stock.xlsx"
+      ]
+    },
+    "dashboard": {
+      "title": "Dashboard Integral",
+      "description": "Cargue ventas, costos y movimientos de stock juntos para obtener KPIs ejecutivos, comparativos anuales, márgenes y exportar a Excel con gráficos incluidos.",
+      "icon": "dashboard",
+      "color": "#f1c40f",
+      "files": [
+        "clasificador de ventas.xlsx",
+        "Movimientos de stock.xlsx",
+        "Precios para costos.xlsx"
+      ]
+    }
+  },
+  "groq": {
+    "enabled": true,
+    "model": "openai/gpt-oss-120b",
+    "apiUrl": "/api/chat",
+    "nota": "La API key vive SOLO en la variable de entorno GROQ_API_KEY del servidor (Vercel). Nunca en este archivo.",
+    "config": {
+      "temperature": 0.7,
+      "max_tokens": 1024
+    },
+    "systemPrompt": "Eres un asistente experto en análisis empresarial especializado en análisis de ventas, costos y gestión de stock."
+  }
+}

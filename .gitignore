@@ -1,0 +1,9 @@
+.env
+.env.local
+node_modules/
+.vercel
+*.log
+
+# Datos reales del negocio - NO subir al repo publico
+Archivos a analizar/
+1785967813.png

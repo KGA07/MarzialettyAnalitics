@@ -1,0 +1,101 @@
+{
+  "dashboard": {
+    "title": "Dashboard de Ventas, Compras y Stock",
+    "subtitle": "Cálculo dinámico desde archivos cargados por el usuario",
+    "description": "Análisis de desempeño por depósito y clasificación de productos",
+    "version": "2.2.0",
+    "lastUpdate": "2026-08-20",
+    "period": {
+      "mode": "dinamico",
+      "nota": "El período se detecta automáticamente de las fechas de los archivos cargados"
+    }
+  },
+  "archivos": {
+    "ventas": {
+      "descripcion": "Ventas por comprobante (ej: Ventas_Dashboard.xlsx, hoja 'Datos de Ventas')",
+      "formatos": [".xlsx", ".xls", ".csv"],
+      "columnasRequeridas": ["Descripción", "Total ($)", "Fecha"],
+      "columnasOpcionales": ["Código", "Litros/Unidad", "Cantidad", "Litros Totales", "Cliente", "Clasificación", "Tipo"],
+      "deteccion": "Encabezados con 'litros totales', 'cliente', 'clasificación'"
+    },
+    "movimientos": {
+      "descripcion": "Movimientos de stock de Tango ERP",
+      "formatos": [".xlsx", ".xls", ".csv"],
+      "columnasRequeridas": ["COD_ARTIC", "FECHA_MOV", "ENTRADA", "SALIDA"],
+      "columnasOpcionales": ["DES_ARTIC", "T_COMP", "COD_DEP", "ORIGEN", "SALDO"],
+      "deteccion": "Encabezados con 'cod_artic', 'entrada', 'salida'",
+      "notas": [
+        "Los últimos saldos por artículo y depósito se usan para valorizar el stock",
+        "Las transferencias internas (T_COMP = TRA) se excluyen del cálculo de compras"
+      ]
+    },
+    "costos": {
+      "descripcion": "Precios para costos de Tango ERP",
+      "formatos": [".xlsx", ".xls", ".csv"],
+      "columnasRequeridas": ["Código de artículo"],
+      "columnasCostoEnOrdenDePrioridad": [
+        "Importe reposición",
+        "Importe moneda corriente última compra",
+        "Importe moneda corriente costo standard"
+      ],
+      "deteccion": "Encabezados con 'importe reposición', 'última compra', 'costo standard'"
+    }
+  },
+  "kpis": {
+    "ventas": "Suma de Total ($) del archivo de ventas según filtros",
+    "compras": "Suma de ENTRADA x costo de reposición (excluye transferencias TRA)",
+    "margen": "(Venta - Costo x Cantidad) / Venta sobre ventas con costo asignado",
+    "stockValorizado": "Último saldo por artículo y depósito x costo"
+  },
+  "graficos": [
+    { "id": "chartEntradasSalidas", "tipo": "bar", "titulo": "Entradas vs Salidas Mensual", "fuente": "movimientos" },
+    { "id": "chartSucursales", "tipo": "doughnut", "titulo": "Stock Valorizado por Depósito", "fuente": "movimientos + costos" },
+    { "id": "chartTopProductos", "tipo": "bar-horizontal", "titulo": "Top 5 Productos", "fuente": "ventas", "metrica": "facturacion | litros | unidades" },
+    { "id": "chartTopMargen", "tipo": "bar-horizontal", "titulo": "Top 5 Productos por Margen", "fuente": "ventas + costos" },
+    { "id": "chartComparativo", "tipo": "bar", "titulo": "Comparativo Anual de Ventas", "fuente": "ventas", "nota": "Requiere datos de más de un año" },
+    { "id": "chartEvolucion", "tipo": "line", "titulo": "Evolución Mensual de Ventas", "fuente": "ventas" },
+    { "id": "chartClasificacion", "tipo": "pie", "titulo": "Ventas por Clasificación", "fuente": "ventas" }
+  ],
+  "configuracion": {
+    "archivo": "data-manager.js",
+    "constantesEditables": {
+      "NOMBRES_DEPOSITOS": "Mapeo opcional código de depósito -> nombre de sucursal. Ej: { '02': 'Casa Central' }",
+      "TIPOS_TRANSFERENCIA": "Tipos de comprobante excluidos de compras. Default: ['TRA']",
+      "FUENTES_COSTO": "Prioridad de columnas de costo"
+    },
+    "persistencia": {
+      "storage": "localStorage",
+      "prefijoClaves": "marzialetty_dash_",
+      "nota": "Los datos persisten en el navegador. Botón 'Restablecer datos de ejemplo' los limpia."
+    }
+  },
+  "export": {
+    "enabled": true,
+    "format": "xlsx",
+    "filename": "Dashboard_Marzialetty_YYYY-MM-DD.xlsx",
+    "librerias": {
+      "lecturaArchivos": "SheetJS (xlsx.full.min.js)",
+      "escrituraExcel": "ExcelJS 4.4 (exceljs.min.js)"
+    },
+    "graficosIncluidos": {
+      "metodo": "Captura PNG de cada canvas Chart.js (toDataURL) e inserción con workbook.addImage()",
+      "resolucion": "Nativa del canvas renderizado",
+      "secciones": [
+        "Evolución Mensual de Ventas",
+        "Comparativo Anual de Ventas",
+        "Ventas por Clasificación",
+        "Entradas vs Salidas Mensual",
+        "Stock Valorizado por Depósito",
+        "Top 5 Productos",
+        "Top 5 Productos por Margen"
+      ]
+    },
+    "tablasAutomaticas": {
+      "metodo": "worksheet.addTable() -> tablas nativas de Excel con filtros y filas alternadas (TableStyleMedium9)",
+      "nombres": ["TKPIs", "TArchivos", "TEvolucion", "TComparativo", "TClasificacion", "TMovimiento", "TStockDepo", "TTopProductos", "TTopMargen", "TDetalle"]
+    },
+    "sheets": ["Resumen Ejecutivo", "Ventas", "Stock y Compras", "Productos"],
+    "fallback": "Si ExcelJS no está disponible o falla, se exporta solo tablas con SheetJS (exportarAExcelBasico)",
+    "nota": "Exporta los datos calculados en vivo según archivos cargados y filtros activos; cada gráfico va embebido como imagen junto a su tabla de datos"
+  }
+}

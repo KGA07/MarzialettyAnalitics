@@ -1,0 +1,1098 @@
+// ============================================
+// DASHBOARD ANALÍTICO - VENTAS, COMPRAS Y STOCK
+// Render dinámico desde archivos cargados
+// ============================================
+
+'use strict';
+
+const DashboardState = {
+  charts: {},
+  modelo: null
+};
+
+// ============================================
+// INICIALIZACIÓN
+// ============================================
+
+document.addEventListener('DOMContentLoaded', () => {
+  const resumen = DataManager.init();
+  console.log('🚀 Dashboard inicializado - modo:', resumen.modo);
+
+  setupCargaArchivos();
+  setupFiltros();
+  setupTabla();
+  setupAcciones();
+
+  refrescar();
+});
+
+// ============================================
+// CICLO DE ACTUALIZACIÓN
+// ============================================
+
+function refrescar() {
+  DashboardState.modelo = DataManager.calcular(leerFiltros());
+  poblarFiltros();
+  actualizarKPIs();
+  actualizarAlertas();
+  actualizarEstadosCarga();
+  destruirCharts();
+  renderizarTodosLosGraficos();
+  renderizarTabla();
+  actualizarFooter();
+}
+
+function destruirCharts() {
+  Object.values(DashboardState.charts).forEach(chart => {
+    if (chart) chart.destroy();
+  });
+  DashboardState.charts = {};
+}
+
+function leerFiltros() {
+  return {
+    mes: document.getElementById('filterPeriodo')?.value || 'todos',
+    deposito: document.getElementById('filterSucursal')?.value || 'todos',
+    metrica: document.getElementById('filterMetrica')?.value || 'facturacion'
+  };
+}
+
+// ============================================
+// FILTROS
+// ============================================
+
+function setupFiltros() {
+  ['filterPeriodo', 'filterSucursal', 'filterMetrica'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('change', refrescar);
+  });
+}
+
+function poblarFiltros() {
+  const modelo = DashboardState.modelo;
+  if (!modelo) return;
+
+  const selPeriodo = document.getElementById('filterPeriodo');
+  if (selPeriodo) {
+    const actual = selPeriodo.value || 'todos';
+    const opciones = ['<option value="todos">Todos los períodos</option>']
+      .concat(modelo.meses.map(m => `<option value="${m.key}">${m.label}</option>`));
+    selPeriodo.innerHTML = opciones.join('');
+    selPeriodo.value = [...selPeriodo.options].some(o => o.value === actual) ? actual : 'todos';
+  }
+
+  const selSuc = document.getElementById('filterSucursal');
+  if (selSuc) {
+    const actual = selSuc.value || 'todos';
+    const opciones = ['<option value="todos">Todos los depósitos</option>']
+      .concat(modelo.depositos.map(d => `<option value="${d.code}">${d.label}</option>`));
+    selSuc.innerHTML = opciones.join('');
+    selSuc.value = [...selSuc.options].some(o => o.value === actual) ? actual : 'todos';
+    const grupo = selSuc.closest('.filter-group');
+    if (grupo) grupo.style.display = modelo.depositos.length ? '' : 'none';
+  }
+}
+
+// ============================================
+// CARGA DE ARCHIVOS
+// ============================================
+
+function setupCargaArchivos() {
+  const input = document.getElementById('inputArchivoOculto');
+  const btnDemo = document.getElementById('btnRestablecerDemo');
+
+  document.querySelectorAll('.drop-zone').forEach(zona => {
+    zona.addEventListener('click', () => input && input.click());
+    zona.addEventListener('dragover', e => { e.preventDefault(); zona.classList.add('dragover'); });
+    zona.addEventListener('dragleave', () => zona.classList.remove('dragover'));
+    zona.addEventListener('drop', e => {
+      e.preventDefault();
+      zona.classList.remove('dragover');
+      procesarArchivos(e.dataTransfer.files);
+    });
+  });
+
+  if (input) {
+    input.addEventListener('change', () => {
+      procesarArchivos(input.files);
+      input.value = '';
+    });
+  }
+
+  if (btnDemo) {
+    btnDemo.addEventListener('click', () => {
+      DataManager.restablecerDemo();
+      refrescar();
+    });
+  }
+}
+
+async function procesarArchivos(files) {
+  for (const file of Array.from(files)) {
+    try {
+      const res = await DataManager.cargarArchivo(file);
+      console.log(`📥 ${file.name}: ${res.tipo} (${res.meta.filas} filas)`);
+    } catch (error) {
+      console.error('❌', error);
+      mostrarErrorArchivo(file.name, error.message);
+    }
+  }
+  refrescar();
+}
+
+function mostrarErrorArchivo(nombre, mensaje) {
+  const cont = document.getElementById('alertasDatos');
+  if (!cont) return;
+  const div = document.createElement('div');
+  div.className = 'alerta alerta-error';
+  div.innerHTML = `<strong>${nombre}</strong>: ${mensaje}`;
+  cont.appendChild(div);
+  setTimeout(() => div.remove(), 8000);
+}
+
+function actualizarEstadosCarga() {
+  const resumen = DataManager.estadoResumen();
+  const textos = {
+    ventas: 'Ventas',
+    movimientos: 'Movimientos de stock',
+    costos: 'Precios de costos'
+  };
+  document.querySelectorAll('.drop-zone').forEach(zona => {
+    const tipo = zona.dataset.tipo;
+    const status = zona.querySelector('.drop-status');
+    if (!status) return;
+    const meta = resumen.meta[tipo];
+    zona.classList.toggle('cargado', !!meta);
+    status.classList.remove('ok', 'error');
+    if (meta) {
+      status.classList.add('ok');
+      const f = new Date(meta.fechaCarga);
+      status.textContent = `✓ ${meta.nombre} · ${meta.filas} filas · ${f.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}`;
+    } else {
+      status.textContent = 'Arrastrá el archivo o hacé clic';
+    }
+  });
+
+  const badge = document.getElementById('modoDatos');
+  if (badge) {
+    if (resumen.modo === 'real') {
+      const activos = Object.values(resumen.tiene).filter(Boolean).length;
+      badge.textContent = `● Datos reales (${activos}/3 archivos)`;
+      badge.className = 'modo-badge real';
+    } else {
+      badge.textContent = '● Datos de ejemplo';
+      badge.className = 'modo-badge demo';
+    }
+  }
+
+  const banner = document.getElementById('bannerDemo');
+  if (banner) banner.style.display = resumen.modo === 'demo' ? '' : 'none';
+
+  const hint = document.getElementById('hintArchivos');
+  if (hint) {
+    hint.textContent = Object.entries(textos)
+      .map(([k, v]) => `${v}: ${resumen.tiene[k] ? '✓' : 'pendiente'}`)
+      .join('  |  ');
+  }
+}
+
+function actualizarAlertas() {
+  const cont = document.getElementById('alertasDatos');
+  if (!cont) return;
+  cont.innerHTML = '';
+  const modelo = DashboardState.modelo;
+  (modelo?.alertas || []).forEach(txt => {
+    const div = document.createElement('div');
+    div.className = 'alerta alerta-info';
+    div.textContent = 'ℹ️ ' + txt;
+    cont.appendChild(div);
+  });
+}
+
+// ============================================
+// KPIs
+// ============================================
+
+function actualizarKPIs() {
+  const m = DashboardState.modelo;
+  if (!m) return;
+  const k = m.kpis;
+
+  setTexto('kpiVentas', '$ ' + DataManager.fmtMiles(k.ventas));
+  setTexto('kpiCompras', k.compras != null ? '$ ' + DataManager.fmtMiles(k.compras) : '—');
+  setTexto('kpiMargen', k.margenPct != null ? k.margenPct.toFixed(1) + '%' : '—');
+  setTexto('kpiStock', k.stockValorizado != null ? '$ ' + DataManager.fmtMiles(k.stockValorizado) : '—');
+
+  setTrend('kpiTrendVentas', `${k.registrosVentas} comprobantes · ${DataManager.fmtMiles(k.litrosVendidos)} L`, 'neutral');
+  setTrend('kpiTrendCompras', `${DataManager.fmtMiles(k.unidadesEntrada)} u. ingresadas`, 'neutral');
+  setTrend('kpiTrendMargen', 'Sobre ventas con costo asignado', 'neutral');
+  setTrend('kpiTrendStock', `${DataManager.fmtMiles(k.unidadesSalida)} u. egresadas`, 'neutral');
+
+  const etiquetasMetrica = { facturacion: 'Facturación ($)', litros: 'Litros vendidos', unidades: 'Unidades' };
+  setTexto('labelMetricaTop', etiquetasMetrica[m.filtrosAplicados.metrica] || '');
+
+  const hero = document.getElementById('heroSubtitulo');
+  if (hero) {
+    const rango = m.meses.length
+      ? `${m.meses[0].label} - ${m.meses[m.meses.length - 1].label}`
+      : 'sin datos cargados';
+    hero.textContent = `Análisis de desempeño | ${rango} | ${m.depositos.length} depósitos detectados`;
+  }
+}
+
+function setTexto(id, txt) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = txt;
+}
+
+function setTrend(id, txt, clase) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = txt;
+  el.className = 'kpi-trend ' + clase;
+}
+
+// ============================================
+// TABLA
+// ============================================
+
+function setupTabla() {
+  const searchInput = document.getElementById('searchTable');
+  const filterClasif = document.getElementById('filterTableClasificacion');
+
+  if (searchInput) searchInput.addEventListener('input', debounce(aplicarFiltrosTabla, 300));
+  if (filterClasif) filterClasif.addEventListener('change', aplicarFiltrosTabla);
+}
+
+function renderizarTabla() {
+  const tbody = document.getElementById('tbodyDashboard');
+  const modelo = DashboardState.modelo;
+  if (!tbody || !modelo) return;
+
+  const selClasif = document.getElementById('filterTableClasificacion');
+  if (selClasif) {
+    const clases = [...new Set(modelo.tabla.map(t => t.clasificacion))].sort();
+    const actual = selClasif.value || 'todas';
+    selClasif.innerHTML = ['<option value="todas">Todas las clasificaciones</option>']
+      .concat(clases.map(c => `<option value="${c}">${c}</option>`)).join('');
+    selClasif.value = [...selClasif.options].some(o => o.value === actual) ? actual : 'todas';
+  }
+
+  tbody.innerHTML = modelo.tabla.map(t => {
+    const margenTxt = t.margenPct != null
+      ? `<td class="${t.margenPct >= 0 ? 'variacion-positiva' : 'variacion-negativa'}">${t.margenPct.toFixed(1)}%</td>`
+      : '<td>—</td>';
+    return `
+      <tr>
+        <td><strong>${escapar(t.producto)}</strong></td>
+        <td>${escapar(t.clasificacion)}</td>
+        <td>${t.litros.toLocaleString('es-AR', { maximumFractionDigits: 2 })}</td>
+        <td>${t.unidades.toLocaleString('es-AR')}</td>
+        <td>$${t.facturacion.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <td>${t.porcentaje.toFixed(1)}%</td>
+        ${margenTxt}
+      </tr>
+    `;
+  }).join('');
+
+  aplicarFiltrosTabla();
+}
+
+function aplicarFiltrosTabla() {
+  const search = document.getElementById('searchTable')?.value.toLowerCase() || '';
+  const clasif = document.getElementById('filterTableClasificacion')?.value || 'todas';
+  document.querySelectorAll('#tbodyDashboard tr').forEach(row => {
+    const texto = row.textContent.toLowerCase();
+    const matchSearch = texto.includes(search);
+    const matchClasif = clasif === 'todas' || row.cells[1]?.textContent === clasif;
+    row.style.display = matchSearch && matchClasif ? '' : 'none';
+  });
+}
+
+function escapar(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+}
+
+// ============================================
+// ACCIONES
+// ============================================
+
+function setupAcciones() {
+  const btnExportar = document.getElementById('btnExportar');
+  const btnImprimir = document.getElementById('btnImprimir');
+
+  if (btnExportar) btnExportar.addEventListener('click', exportarAExcel);
+  if (btnImprimir) btnImprimir.addEventListener('click', () => window.print());
+}
+
+// ============================================
+// EXPORTACIÓN A EXCEL
+// Con gráficos embebidos como imágenes +
+// tablas nativas generadas automáticamente
+// ============================================
+
+const EXPORT_CFG = {
+  img: { width: 720, height: 400 },
+  filaPx: 18,
+  colores: {
+    oscuro: 'FF2D3436',
+    amarillo: 'FFF1C40F',
+    gris: 'FF636E72',
+    verde: 'FF00B894',
+    blanco: 'FFFFFFFF'
+  }
+};
+
+const FMT_DINERO = '"$" #,##0.00';
+const FMT_ENTERO = '#,##0';
+const FMT_DECIMAL = '#,##0.00';
+const FMT_PORCENTAJE = '0.0"%"';
+
+function imagenBase64(nombreChart) {
+  const ch = DashboardState.charts[nombreChart];
+  if (!ch || !ch.canvas || typeof ExcelJS === 'undefined') return null;
+  try {
+    return ch.canvas.toDataURL('image/png', 1);
+  } catch (e) {
+    console.warn('No se pudo capturar el gráfico', nombreChart, e);
+    return null;
+  }
+}
+
+function tituloSeccion(ws, fila, texto) {
+  const c = ws.getCell('A' + fila);
+  c.value = texto;
+  c.font = { bold: true, size: 13, color: { argb: EXPORT_CFG.colores.oscuro } };
+  c.border = { bottom: { style: 'thin', color: { argb: EXPORT_CFG.colores.amarillo } } };
+  return fila + 1;
+}
+
+function agregarTabla(ws, nombre, filaInicio, columnas, filas, formatos) {
+  if (!filas.length) {
+    const c = ws.getCell('A' + filaInicio);
+    c.value = '(sin datos con los filtros actuales)';
+    c.font = { italic: true, color: { argb: EXPORT_CFG.colores.gris } };
+    return filaInicio + 2;
+  }
+  ws.addTable({
+    name: nombre,
+    ref: 'A' + filaInicio,
+    headerRow: true,
+    totalsRow: false,
+    style: { theme: 'TableStyleMedium9', showRowStripes: true },
+    columns: columnas.map(c => ({ name: c, filterButton: true })),
+    rows: filas.map(f => f.map(v => (v == null ? '' : v)))
+  });
+  if (formatos) {
+    Object.keys(formatos).forEach(colIdxStr => {
+      const colIdx = +colIdxStr;
+      for (let i = filaInicio + 1; i <= filaInicio + filas.length; i++) {
+        ws.getCell(i, colIdx).numFmt = formatos[colIdx];
+      }
+    });
+  }
+  return filaInicio + filas.length + 3;
+}
+
+function agregarImagen(ws, nombreChart, fila) {
+  const b64 = imagenBase64(nombreChart);
+  if (!b64) return fila;
+  const imgId = wb_actual.addImage({ base64: b64, extension: 'png' });
+  ws.addImage(imgId, {
+    tl: { col: 0, row: fila - 1 },
+    ext: { width: EXPORT_CFG.img.width, height: EXPORT_CFG.img.height }
+  });
+  return fila + Math.ceil(EXPORT_CFG.img.height / EXPORT_CFG.filaPx) + 2;
+}
+
+let wb_actual = null;
+
+async function exportarAExcel() {
+  const m = DashboardState.modelo;
+  if (!m) return;
+  const btn = document.getElementById('btnExportar');
+  const textoOriginal = btn ? btn.innerHTML : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '⏳ Generando Excel con gráficos...';
+  }
+  try {
+    if (typeof ExcelJS === 'undefined') {
+      throw new Error('Librería ExcelJS no disponible (revisá tu conexión a internet).');
+    }
+    wb_actual = new ExcelJS.Workbook();
+    wb_actual.creator = 'Marzialetty Analitic';
+    wb_actual.created = new Date();
+
+    hojaResumen(wb_actual, m);
+    hojaVentas(wb_actual, m);
+    hojaStockCompras(wb_actual, m);
+    hojaProductos(wb_actual, m);
+
+    const buffer = await wb_actual.xlsx.writeBuffer();
+    const blob = new Blob([buffer], {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'Dashboard_Marzialetty_' + new Date().toISOString().split('T')[0] + '.xlsx';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  } catch (error) {
+    console.error('❌ Error al exportar:', error);
+    exportarAExcelBasico(error.message);
+  } finally {
+    wb_actual = null;
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = textoOriginal;
+    }
+  }
+}
+
+function configurarAnchoColumnas(ws) {
+  const anchos = [42, 24, 14, 14, 16, 12, 12];
+  anchos.forEach((w, i) => { ws.getColumn(i + 1).width = w; });
+}
+
+function hojaResumen(wb, m) {
+  const ws = wb.addWorksheet('Resumen Ejecutivo', { properties: { tabColor: { argb: EXPORT_CFG.colores.oscuro } } });
+  configurarAnchoColumnas(ws);
+
+  const t = ws.getCell('A1');
+  t.value = 'REPORTE DE VENTAS, COMPRAS Y STOCK';
+  t.font = { bold: true, size: 16, color: { argb: EXPORT_CFG.colores.blanco } };
+  t.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: EXPORT_CFG.colores.oscuro } };
+  ws.mergeCells('A1:E1');
+  ws.getRow(1).height = 28;
+
+  let f = 3;
+  ws.getCell('A' + f++).value = 'Generado: ' + new Date().toLocaleString('es-AR');
+  ws.getCell('A' + f++).value = 'Modo: ' + (m.modo === 'real' ? 'Datos cargados por el usuario' : 'Datos de ejemplo');
+  const fa = m.filtrosAplicados;
+  ws.getCell('A' + f++).value = 'Filtros: Período=' + fa.mes + ' | Depósito=' + fa.deposito + ' | Métrica=' + fa.metrica;
+  f++;
+
+  f = tituloSeccion(ws, f, 'Indicadores Clave (KPIs)');
+  const kpisFilas = [
+    ['Total Ventas', redondear(m.kpis.ventas)],
+    ['Compras Valorizadas', m.kpis.compras != null ? redondear(m.kpis.compras) : 'Sin datos de costos'],
+    ['Margen Bruto (%)', m.kpis.margenPct != null ? Number(m.kpis.margenPct.toFixed(2)) : 'Sin datos de costos'],
+    ['Stock Valorizado', m.kpis.stockValorizado != null ? redondear(m.kpis.stockValorizado) : 'Sin datos de costos'],
+    ['Unidades Vendidas', m.kpis.unidadesVendidas],
+    ['Litros Vendidos', redondear(m.kpis.litrosVendidos)],
+    ['Unidades Ingresadas', m.kpis.unidadesEntrada],
+    ['Unidades Egresadas', m.kpis.unidadesSalida]
+  ];
+  f = agregarTabla(ws, 'TKPIs', f, ['Indicador', 'Valor'], kpisFilas, null);
+
+  const hayMeta = Object.values(m.meta).some(Boolean);
+  if (hayMeta) {
+    f = tituloSeccion(ws, f, 'Archivos Cargados');
+    const metaFilas = Object.entries(m.meta)
+      .filter(([, meta]) => meta)
+      .map(([tipo, meta]) => [tipo, meta.nombre, meta.filas]);
+    f = agregarTabla(ws, 'TArchivos', f, ['Tipo', 'Archivo', 'Filas'], metaFilas, { 3: FMT_ENTERO });
+  }
+
+  if (m.alertas && m.alertas.length) {
+    f = tituloSeccion(ws, f, 'Observaciones');
+    m.alertas.forEach(a => {
+      ws.getCell('A' + f++).value = '• ' + a;
+    });
+  }
+}
+
+function hojaVentas(wb, m) {
+  const ws = wb.addWorksheet('Ventas', { properties: { tabColor: { argb: EXPORT_CFG.colores.amarillo } } });
+  configurarAnchoColumnas(ws);
+  let f = 1;
+
+  f = tituloSeccion(ws, f, '📈 Evolución Mensual de Ventas');
+  f = agregarImagen(ws, 'evolucion', f);
+  f = agregarTabla(ws, 'TEvolucion', f, ['Período', 'Ventas ($)'],
+    m.charts.evolucion.labels.map((l, i) => [l, m.charts.evolucion.datos[i]]),
+    { 2: FMT_DINERO });
+
+  if (m.charts.comparativoAnual.disponible) {
+    f = tituloSeccion(ws, f, '📊 Comparativo Anual de Ventas');
+    f = agregarImagen(ws, 'comparativo', f);
+    const colsComp = ['Mes'].concat(m.charts.comparativoAnual.datasets.map(d => d.label));
+    const filasComp = m.charts.comparativoAnual.labels.map((mes, i) =>
+      colsComp.map((_, ci) => ci === 0 ? mes : m.charts.comparativoAnual.datasets[ci - 1].datos[i]));
+    const fmtsComp = {};
+    for (let ci = 2; ci <= colsComp.length + 1; ci++) fmtsComp[ci] = FMT_DINERO;
+    f = agregarTabla(ws, 'TComparativo', f, colsComp, filasComp, fmtsComp);
+  }
+
+  f = tituloSeccion(ws, f, '🎯 Ventas por Clasificación');
+  f = agregarImagen(ws, 'clasificacion', f);
+  const totalClas = m.charts.porClasificacion.datos.reduce((a, b) => a + b, 0) || 1;
+  f = agregarTabla(ws, 'TClasificacion', f, ['Clasificación', 'Facturación ($)', '% del Total'],
+    m.charts.porClasificacion.labels.map((l, i) => [
+      l, m.charts.porClasificacion.datos[i],
+      Number(((m.charts.porClasificacion.datos[i] / totalClas) * 100).toFixed(1))
+    ]),
+    { 2: FMT_DINERO, 3: FMT_PORCENTAJE });
+}
+
+function hojaStockCompras(wb, m) {
+  const ws = wb.addWorksheet('Stock y Compras', { properties: { tabColor: { argb: EXPORT_CFG.colores.verde } } });
+  configurarAnchoColumnas(ws);
+  let f = 1;
+
+  f = tituloSeccion(ws, f, '📈 Entradas vs Salidas Mensual');
+  f = agregarImagen(ws, 'entradasSalidas', f);
+  f = agregarTabla(ws, 'TMovimiento', f, ['Período', 'Entradas (u.)', 'Salidas (u.)'],
+    m.charts.entradasSalidas.labels.map((l, i) => [
+      l, m.charts.entradasSalidas.entradas[i], m.charts.entradasSalidas.salidas[i]
+    ]),
+    { 2: FMT_ENTERO, 3: FMT_ENTERO });
+
+  f = tituloSeccion(ws, f, '🏬 Stock Valorizado por Depósito');
+  f = agregarImagen(ws, 'sucursales', f);
+  const totDep = m.charts.distribucionDepositos.datos.reduce((a, b) => a + b, 0) || 1;
+  f = agregarTabla(ws, 'TStockDepo', f, ['Depósito', 'Valorizado ($)', '% del Total'],
+    m.charts.distribucionDepositos.labels.map((l, i) => [
+      l, m.charts.distribucionDepositos.datos[i],
+      Number(((m.charts.distribucionDepositos.datos[i] / totDep) * 100).toFixed(1))
+    ]),
+    { 2: FMT_DINERO, 3: FMT_PORCENTAJE });
+}
+
+function hojaProductos(wb, m) {
+  const ws = wb.addWorksheet('Productos', { properties: { tabColor: { argb: EXPORT_CFG.colores.gris } } });
+  configurarAnchoColumnas(ws);
+  let f = 1;
+
+  f = tituloSeccion(ws, f, '🏆 Top 5 Productos (' + metricaEtiqueta(m.charts.topProductos.metrica) + ')');
+  f = agregarImagen(ws, 'topProductos', f);
+  f = agregarTabla(ws, 'TTopProductos', f, ['Producto', 'Valor'],
+    m.charts.topProductos.labels.map((l, i) => [l, m.charts.topProductos.datos[i]]),
+    { 2: m.charts.topProductos.metrica === 'facturacion' ? FMT_DINERO : FMT_DECIMAL });
+
+  f = tituloSeccion(ws, f, '💎 Top 5 Productos por Margen');
+  f = agregarImagen(ws, 'topMargen', f);
+  f = agregarTabla(ws, 'TTopMargen', f, ['Producto', 'Margen ($)'],
+    m.charts.margenProductos.labels.map((l, i) => [l, m.charts.margenProductos.datos[i]]),
+    { 2: FMT_DINERO });
+
+  f = tituloSeccion(ws, f, '📋 Detalle Completo por Producto');
+  const detalleFilas = m.tabla.map(t => [
+    t.producto, t.clasificacion, t.litros, t.unidades,
+    t.facturacion, Number(t.porcentaje.toFixed(2)),
+    t.margenPct != null ? Number(t.margenPct.toFixed(2)) : ''
+  ]);
+  f = agregarTabla(ws, 'TDetalle', f,
+    ['Producto', 'Clasificación', 'Litros', 'Unidades', 'Facturación', '% del Total', 'Margen %'],
+    detalleFilas,
+    { 3: FMT_DECIMAL, 4: FMT_ENTERO, 5: FMT_DINERO, 6: FMT_PORCENTAJE, 7: FMT_PORCENTAJE });
+}
+
+function metricaEtiqueta(metrica) {
+  return { facturacion: 'Facturación ($)', litros: 'Litros vendidos', unidades: 'Unidades' }[metrica] || metrica;
+}
+
+function redondear(n) {
+  return Math.round(n * 100) / 100;
+}
+
+// Respaldo: exportación solo de tablas con SheetJS (si ExcelJS falla)
+function exportarAExcelBasico(motivo) {
+  try {
+    console.warn('Usando exportación básica (sin gráficos). Motivo:', motivo || 'no especificado');
+    const m = DashboardState.modelo;
+    if (!m) return;
+    const wb = XLSX.utils.book_new();
+
+    const resumen = [
+      ['REPORTE DE VENTAS, COMPRAS Y STOCK'],
+      [`Generado: ${new Date().toLocaleString('es-AR')}`],
+      [`Modo: ${m.modo === 'real' ? 'Datos cargados por el usuario' : 'Datos de ejemplo'}`],
+      [''],
+      ['KPIs'],
+      ['Total Ventas', m.kpis.ventas],
+      ['Total Compras', m.kpis.compras ?? 'Sin datos de costos'],
+      ['Margen Bruto (%)', m.kpis.margenPct != null ? Number(m.kpis.margenPct.toFixed(2)) : 'Sin datos de costos'],
+      ['Stock Valorizado', m.kpis.stockValorizado ?? 'Sin datos de costos'],
+      ['Unidades Vendidas', m.kpis.unidadesVendidas],
+      ['Litros Vendidos', m.kpis.litrosVendidos]
+    ];
+    Object.entries(m.meta).forEach(([tipo, meta]) => {
+      if (meta) resumen.push([`Archivo ${tipo}`, meta.nombre, `${meta.filas} filas`]);
+    });
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(resumen), 'Resumen Ejecutivo');
+
+    const esData = [['Mes', 'Entradas', 'Salidas']];
+    m.charts.entradasSalidas.labels.forEach((l, i) => {
+      esData.push([l, m.charts.entradasSalidas.entradas[i], m.charts.entradasSalidas.salidas[i]]);
+    });
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(esData), 'Movimiento Mensual');
+
+    const topData = [
+      [`Top 5 Productos (${m.charts.topProductos.metrica})`],
+      ['Producto', 'Valor'],
+      ...m.charts.topProductos.labels.map((l, i) => [l, m.charts.topProductos.datos[i]]),
+      [''],
+      ['Top 5 Productos por Margen ($)'],
+      ['Producto', 'Margen'],
+      ...m.charts.margenProductos.labels.map((l, i) => [l, m.charts.margenProductos.datos[i]])
+    ];
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(topData), 'Top Productos');
+
+    const detData = [
+      ['Producto', 'Clasificación', 'Litros', 'Unidades', 'Facturación', '% del Total', 'Margen %'],
+      ...m.tabla.map(t => [
+        t.producto, t.clasificacion, t.litros, t.unidades,
+        t.facturacion, Number(t.porcentaje.toFixed(2)),
+        t.margenPct != null ? Number(t.margenPct.toFixed(2)) : ''
+      ])
+    ];
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(detData), 'Detalle Productos');
+
+    wb.SheetNames.forEach(n => {
+      wb.Sheets[n]['!cols'] = [{ wch: 38 }, { wch: 22 }, { wch: 12 }, { wch: 12 }, { wch: 16 }, { wch: 12 }, { wch: 12 }];
+    });
+
+    const fileName = `Dashboard_Marzialetty_${new Date().toISOString().split('T')[0]}.xlsx`;
+    XLSX.writeFile(wb, fileName);
+    alert('⚠️ Se exportaron las tablas sin gráficos (motivo: ' + (motivo || 'desconocido') + ').');
+  } catch (error) {
+    console.error('❌ Error al exportar:', error);
+    alert('❌ Error al exportar: ' + error.message);
+  }
+}
+
+// ============================================
+// GRÁFICOS
+// ============================================
+
+const TOOLTIP_BASE = {
+  backgroundColor: '#2d3436',
+  titleColor: '#f1c40f',
+  bodyColor: '#ffffff',
+  borderColor: '#f1c40f',
+  borderWidth: 2,
+  padding: 12
+};
+
+function renderizarTodosLosGraficos() {
+  renderizarEntradasSalidas();
+  renderizarDistribucionDepositos();
+  renderizarTopProductos();
+  renderizarTopMargen();
+  renderizarComparativo();
+  renderizarEvolucion();
+  renderizarClasificacion();
+}
+
+function vaciarCanvas(canvasId, mensaje) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas) return;
+  const cont = canvas.parentElement;
+  let div = cont.querySelector('.chart-empty');
+  if (mensaje) {
+    if (!div) {
+      div = document.createElement('div');
+      div.className = 'chart-empty';
+      cont.appendChild(div);
+    }
+    div.textContent = mensaje;
+    div.style.display = 'flex';
+  } else if (div) {
+    div.style.display = 'none';
+  }
+}
+
+function renderizarEntradasSalidas() {
+  const canvas = document.getElementById('chartEntradasSalidas');
+  if (!canvas) return;
+  const d = DashboardState.modelo.charts.entradasSalidas;
+
+  if (!d.labels.length) {
+    vaciarCanvas('chartEntradasSalidas', 'Cargá el archivo de Movimientos de Stock para ver este gráfico.');
+    return;
+  }
+  vaciarCanvas('chartEntradasSalidas', null);
+
+  DashboardState.charts.entradasSalidas = new Chart(canvas.getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels: d.labels,
+      datasets: [
+        {
+          label: 'Entradas',
+          data: d.entradas,
+          backgroundColor: 'rgba(0, 184, 148, 0.8)',
+          borderColor: '#00b894',
+          borderWidth: 2,
+          borderRadius: 8
+        },
+        {
+          label: 'Salidas',
+          data: d.salidas,
+          backgroundColor: 'rgba(214, 48, 49, 0.8)',
+          borderColor: '#d63031',
+          borderWidth: 2,
+          borderRadius: 8
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'top', labels: { color: '#2d3436', font: { weight: '600', size: 12 }, padding: 15 } },
+        tooltip: {
+          ...TOOLTIP_BASE,
+          callbacks: { label: ctx => ctx.dataset.label + ': ' + ctx.parsed.y.toLocaleString('es-AR') + ' u.' }
+        }
+      },
+      scales: {
+        x: { ticks: { color: '#636e72', font: { weight: '600' } }, grid: { color: 'rgba(223, 230, 233, 0.5)' } },
+        y: {
+          beginAtZero: true,
+          ticks: { color: '#636e72', callback: v => v.toLocaleString('es-AR') },
+          grid: { color: 'rgba(223, 230, 233, 0.5)' }
+        }
+      },
+      animation: { duration: 1000, easing: 'easeOutQuart' }
+    }
+  });
+}
+
+function renderizarDistribucionDepositos() {
+  const canvas = document.getElementById('chartSucursales');
+  if (!canvas) return;
+  const d = DashboardState.modelo.charts.distribucionDepositos;
+
+  if (!d.labels.length) {
+    vaciarCanvas('chartSucursales', 'Cargá Movimientos de Stock y Precios de Costos para valorizar el stock.');
+    return;
+  }
+  vaciarCanvas('chartSucursales', null);
+
+  DashboardState.charts.sucursales = new Chart(canvas.getContext('2d'), {
+    type: 'doughnut',
+    data: {
+      labels: d.labels,
+      datasets: [{
+        data: d.datos,
+        backgroundColor: ['#f1c40f', '#636e72', '#0984e3', '#00b894', '#d63031'],
+        borderColor: '#ffffff',
+        borderWidth: 3,
+        hoverOffset: 10
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'bottom', labels: { color: '#2d3436', font: { weight: '600', size: 12 }, padding: 20 } },
+        tooltip: {
+          ...TOOLTIP_BASE,
+          callbacks: {
+            label: ctx => {
+              const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
+              const pct = total ? (ctx.parsed / total * 100).toFixed(1) : 0;
+              return `${ctx.label}: $${ctx.parsed.toLocaleString('es-AR')} (${pct}%)`;
+            }
+          }
+        }
+      },
+      animation: { animateRotate: true, duration: 1000 }
+    }
+  });
+}
+
+function renderizarTopProductos() {
+  const canvas = document.getElementById('chartTopProductos');
+  if (!canvas) return;
+  const d = DashboardState.modelo.charts.topProductos;
+
+  if (!d.labels.length) {
+    vaciarCanvas('chartTopProductos', 'Cargá el archivo de Ventas para ver este gráfico.');
+    return;
+  }
+  vaciarCanvas('chartTopProductos', null);
+
+  const etiquetaMetrica = d.metrica === 'litros' ? 'Litros'
+    : d.metrica === 'unidades' ? 'Unidades' : 'Facturación ($)';
+
+  DashboardState.charts.topProductos = new Chart(canvas.getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels: d.labels,
+      datasets: [{
+        label: etiquetaMetrica,
+        data: d.datos,
+        backgroundColor: 'rgba(241, 196, 15, 0.8)',
+        borderColor: '#f1c40f',
+        borderWidth: 2,
+        borderRadius: 8
+      }]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          ...TOOLTIP_BASE,
+          callbacks: {
+            label: ctx => etiquetaMetrica + ': ' + ctx.parsed.x.toLocaleString('es-AR', { minimumFractionDigits: 2 })
+          }
+        }
+      },
+      scales: {
+        x: {
+          beginAtZero: true,
+          ticks: {
+            color: '#636e72',
+            callback: v => d.metrica === 'facturacion' ? '$' + (v / 1000000).toFixed(1) + 'M' : v.toLocaleString('es-AR')
+          },
+          grid: { color: 'rgba(223, 230, 233, 0.5)' }
+        },
+        y: { ticks: { color: '#2d3436', font: { size: 10 } }, grid: { display: false } }
+      }
+    }
+  });
+}
+
+function renderizarTopMargen() {
+  const canvas = document.getElementById('chartTopMargen');
+  if (!canvas) return;
+  const d = DashboardState.modelo.charts.margenProductos;
+
+  if (!d.labels.length) {
+    vaciarCanvas('chartTopMargen', 'Cargá Ventas y Precios de Costos para calcular márgenes.');
+    return;
+  }
+  vaciarCanvas('chartTopMargen', null);
+
+  DashboardState.charts.topMargen = new Chart(canvas.getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels: d.labels,
+      datasets: [{
+        label: 'Margen ($)',
+        data: d.datos,
+        backgroundColor: 'rgba(0, 184, 148, 0.8)',
+        borderColor: '#00b894',
+        borderWidth: 2,
+        borderRadius: 8
+      }]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          ...TOOLTIP_BASE,
+          callbacks: { label: ctx => 'Margen: $' + ctx.parsed.x.toLocaleString('es-AR') }
+        }
+      },
+      scales: {
+        x: {
+          beginAtZero: true,
+          ticks: { color: '#636e72', callback: v => '$' + (v / 1000000).toFixed(1) + 'M' },
+          grid: { color: 'rgba(223, 230, 233, 0.5)' }
+        },
+        y: { ticks: { color: '#2d3436', font: { size: 10 } }, grid: { display: false } }
+      }
+    }
+  });
+}
+
+function renderizarComparativo() {
+  const canvas = document.getElementById('chartComparativo');
+  if (!canvas) return;
+  const comp = DashboardState.modelo.charts.comparativoAnual;
+
+  if (!comp.disponible) {
+    vaciarCanvas('chartComparativo', 'El comparativo anual se habilitará cuando los datos incluyan más de un año.');
+    return;
+  }
+  vaciarCanvas('chartComparativo', null);
+
+  const paleta = ['#636e72', '#f1c40f', '#0984e3', '#00b894'];
+  DashboardState.charts.comparativo = new Chart(canvas.getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels: comp.labels,
+      datasets: comp.datasets.map((ds, i) => ({
+        label: ds.label,
+        data: ds.datos,
+        backgroundColor: paleta[i % paleta.length] + 'cc',
+        borderColor: paleta[i % paleta.length],
+        borderWidth: 2,
+        borderRadius: 6
+      }))
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'top', labels: { color: '#2d3436', font: { weight: '600', size: 11 }, padding: 15 } },
+        tooltip: {
+          ...TOOLTIP_BASE,
+          callbacks: { label: ctx => ctx.dataset.label + ': $' + ctx.parsed.y.toLocaleString('es-AR') }
+        }
+      },
+      scales: {
+        x: { ticks: { color: '#636e72', font: { weight: '600' } }, grid: { color: 'rgba(223, 230, 233, 0.5)' } },
+        y: {
+          beginAtZero: true,
+          ticks: { color: '#636e72', callback: v => '$' + (v / 1000000).toFixed(0) + 'M' },
+          grid: { color: 'rgba(223, 230, 233, 0.5)' }
+        }
+      }
+    }
+  });
+}
+
+function renderizarEvolucion() {
+  const canvas = document.getElementById('chartEvolucion');
+  if (!canvas) return;
+  const d = DashboardState.modelo.charts.evolucion;
+
+  if (!d.labels.length) {
+    vaciarCanvas('chartEvolucion', 'Cargá el archivo de Ventas para ver este gráfico.');
+    return;
+  }
+  vaciarCanvas('chartEvolucion', null);
+
+  DashboardState.charts.evolucion = new Chart(canvas.getContext('2d'), {
+    type: 'line',
+    data: {
+      labels: d.labels,
+      datasets: [{
+        label: 'Ventas',
+        data: d.datos,
+        borderColor: '#f1c40f',
+        backgroundColor: 'rgba(241, 196, 15, 0.1)',
+        borderWidth: 3,
+        fill: true,
+        tension: 0.4,
+        pointBackgroundColor: '#f1c40f',
+        pointBorderColor: '#2d3436',
+        pointRadius: 6,
+        pointHoverRadius: 8
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { labels: { color: '#2d3436', font: { weight: '600' } } },
+        tooltip: {
+          ...TOOLTIP_BASE,
+          callbacks: { label: ctx => 'Ventas: $' + ctx.parsed.y.toLocaleString('es-AR') }
+        }
+      },
+      scales: {
+        x: { ticks: { color: '#636e72' }, grid: { color: 'rgba(223, 230, 233, 0.5)' } },
+        y: {
+          beginAtZero: true,
+          ticks: { color: '#636e72', callback: v => '$' + (v / 1000000).toFixed(1) + 'M' },
+          grid: { color: 'rgba(223, 230, 233, 0.5)' }
+        }
+      }
+    }
+  });
+}
+
+function renderizarClasificacion() {
+  const canvas = document.getElementById('chartClasificacion');
+  if (!canvas) return;
+  const d = DashboardState.modelo.charts.porClasificacion;
+
+  if (!d.labels.length) {
+    vaciarCanvas('chartClasificacion', 'Cargá el archivo de Ventas para ver este gráfico.');
+    return;
+  }
+  vaciarCanvas('chartClasificacion', null);
+
+  const pares = d.labels.map((l, i) => ({ l, v: d.datos[i] }))
+    .sort((a, b) => b.v - a.v);
+  const top = pares.slice(0, 6);
+  const resto = pares.slice(6).reduce((s, p) => s + p.v, 0);
+  if (resto > 0) top.push({ l: 'Otros', v: resto });
+
+  DashboardState.charts.clasificacion = new Chart(canvas.getContext('2d'), {
+    type: 'pie',
+    data: {
+      labels: top.map(p => p.l),
+      datasets: [{
+        data: top.map(p => p.v),
+        backgroundColor: ['#f1c40f', '#00b894', '#0984e3', '#d63031', '#636e72', '#fdcb6e', '#b2bec3'],
+        borderColor: '#ffffff',
+        borderWidth: 3,
+        hoverOffset: 10
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'bottom', labels: { color: '#2d3436', font: { weight: '600', size: 11 }, padding: 15 } },
+        tooltip: {
+          ...TOOLTIP_BASE,
+          callbacks: {
+            label: ctx => {
+              const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
+              const pct = total ? (ctx.parsed / total * 100).toFixed(1) : 0;
+              return `${ctx.label}: $${ctx.parsed.toLocaleString('es-AR')} (${pct}%)`;
+            }
+          }
+        }
+      }
+    }
+  });
+}
+
+// ============================================
+// FOOTER
+// ============================================
+
+function actualizarFooter() {
+  const m = DashboardState.modelo;
+  if (!m) return;
+  const el = document.getElementById('footerPeriodo');
+  if (el) {
+    const mesesTxt = m.meses.length
+      ? m.meses.map(x => x.label).join(', ')
+      : 'sin datos';
+    el.textContent = `📅 Período analizado: ${mesesTxt}`;
+  }
+  const upd = document.getElementById('footerActualizacion');
+  if (upd) {
+    upd.textContent = `🔄 Última actualización: ${new Date().toLocaleString('es-AR')} | Generado por Marzialetty Analitic v2.1`;
+  }
+}
+
+// ============================================
+// UTILIDADES
+// ============================================
+
+function debounce(func, wait) {
+  let timeout;
+  return function executedFunction(...args) {
+    const later = () => {
+      clearTimeout(timeout);
+      func.apply(this, args);
+    };
+    clearTimeout(timeout);
+    timeout = setTimeout(later, wait);
+  };
+}
+
+console.log('✅ dashboard.js cargado correctamente');

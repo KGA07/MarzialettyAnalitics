@@ -1,0 +1,169 @@
+{
+  "app": {
+    "name": "Análisis de Movimientos de Stock",
+    "version": "1.0.0",
+    "description": "Módulo de análisis de movimientos de stock por depósito",
+    "theme": {
+      "primary": "#2d3436",
+      "secondary": "#636e72",
+      "accent": "#f1c40f",
+      "success": "#00b894",
+      "danger": "#d63031",
+      "info": "#0984e3"
+    }
+  },
+  "dataSources": {
+    "stock": {
+      "file": "Movimientos de stock.xlsx",
+      "columns": {
+        "codigo": "COD_ARTIC",
+        "descripcion": "DES_ARTIC",
+        "fechaSaldoAnt": "FEC_SALANT",
+        "saldoAnterior": "SALDO_ANTE",
+        "fecha": "FECHA_MOV",
+        "tipoComp": "T_COMP",
+        "nroComp": "N_COMP",
+        "deposito": "COD_DEP",
+        "origen": "ORIGEN",
+        "entrada": "ENTRADA",
+        "salida": "SALIDA",
+        "saldo": "SALDO",
+        "um": "UM"
+      }
+    }
+  },
+  "filters": {
+    "deposito": {
+      "type": "select",
+      "label": "Depósito",
+      "dynamic": true,
+      "prefix": "Dep. "
+    },
+    "tipoComp": {
+      "type": "select",
+      "label": "Tipo Comprobante",
+      "dynamic": true
+    },
+    "origen": {
+      "type": "select",
+      "label": "Origen",
+      "dynamic": true
+    },
+    "producto": {
+      "type": "text",
+      "label": "Producto",
+      "placeholder": "Buscar producto..."
+    },
+    "fechaDesde": {
+      "type": "date",
+      "label": "Fecha Desde"
+    },
+    "fechaHasta": {
+      "type": "date",
+      "label": "Fecha Hasta"
+    }
+  },
+  "kpis": [
+    {
+      "id": "kpiMovimientos",
+      "label": "Total Movimientos",
+      "calculation": "count",
+      "format": "number",
+      "icon": "📊"
+    },
+    {
+      "id": "kpiEntradas",
+      "label": "Total Entradas",
+      "calculation": "sum(entrada)",
+      "format": "number",
+      "icon": "📥",
+      "highlight": true
+    },
+    {
+      "id": "kpiSalidas",
+      "label": "Total Salidas",
+      "calculation": "sum(salida)",
+      "format": "number",
+      "icon": ""
+    },
+    {
+      "id": "kpiDepositos",
+      "label": "Depósitos Activos",
+      "calculation": "countDistinct(deposito)",
+      "format": "number",
+      "icon": "🏭",
+      "success": true
+    }
+  ],
+  "charts": [
+    {
+      "id": "chartDepositos",
+      "title": "Movimientos por Depósito",
+      "type": "bar",
+      "groupField": "deposito",
+      "aggregation": "count"
+    },
+    {
+      "id": "chartEntradasSalidas",
+      "title": "Entradas vs Salidas",
+      "type": "bar",
+      "groupField": "deposito",
+      "datasets": [
+        {"label": "Entradas", "field": "entrada", "aggregation": "sum"},
+        {"label": "Salidas", "field": "salida", "aggregation": "sum"}
+      ]
+    },
+    {
+      "id": "chartTopProductos",
+      "title": "Top 10 Productos Más Movidos",
+      "type": "bar",
+      "sortBy": "movimiento_total",
+      "order": "desc",
+      "limit": 10,
+      "horizontal": true
+    },
+    {
+      "id": "chartTiposComp",
+      "title": "Movimientos por Tipo de Comprobante",
+      "type": "doughnut",
+      "groupField": "tipoComp",
+      "aggregation": "count"
+    },
+    {
+      "id": "chartEvolucion",
+      "title": "Evolución de Saldo",
+      "type": "line",
+      "field": "saldo",
+      "limit": 20
+    },
+    {
+      "id": "chartOrigenes",
+      "title": "Distribución por Origen",
+      "type": "pie",
+      "groupField": "origen",
+      "aggregation": "count"
+    }
+  ],
+  "table": {
+    "columns": [
+      {"field": "codigo", "label": "Código", "width": "80px"},
+      {"field": "descripcion", "label": "Producto", "width": "auto"},
+      {"field": "deposito", "label": "Depósito", "width": "100px", "badge": true},
+      {"field": "origen", "label": "Origen", "width": "100px"},
+      {"field": "tipoComp", "label": "Tipo Comp.", "width": "100px", "badge": true},
+      {"field": "nroComp", "label": "N° Comp.", "width": "150px"},
+      {"field": "fecha", "label": "Fecha", "width": "100px"},
+      {"field": "entrada", "label": "Entrada", "width": "100px", "format": "number", "class": "entrada-cell"},
+      {"field": "salida", "label": "Salida", "width": "100px", "format": "number", "class": "salida-cell"},
+      {"field": "saldo", "label": "Saldo", "width": "100px", "format": "number", "class": "saldo-cell", "conditionalColor": true},
+      {"field": "saldoAnterior", "label": "Saldo Anterior", "width": "120px", "format": "number"}
+    ],
+    "maxRows": 500
+  },
+  "export": {
+    "enabled": true,
+    "format": "xlsx",
+    "filename": "movimientos_stock_filtrados.xlsx",
+    "columns": ["codigo", "descripcion", "deposito", "origen", "tipoComp", "nroComp", "fecha", "entrada", "salida", "saldo", "saldoAnterior", "um"]
+  }
+}

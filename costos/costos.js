@@ -1,0 +1,502 @@
+// ============================================
+// ANÁLISIS DE COSTOS Y RENTABILIDAD
+// ============================================
+
+let datosVentas = [];
+let datosCostos = {};
+let datosCombinados = [];
+let charts = {};
+
+// Cargar archivos
+const ventasInput = document.getElementById('ventasFile');
+const costosInput = document.getElementById('costosFile');
+
+if (ventasInput) {
+  ventasInput.addEventListener('change', (e) => cargarArchivoVentas(e));
+  setupDragAndDrop(ventasInput, (e) => cargarArchivoVentas({ target: ventasInput }));
+}
+if (costosInput) {
+  costosInput.addEventListener('change', (e) => cargarArchivoCostos(e));
+  setupDragAndDrop(costosInput, (e) => cargarArchivoCostos({ target: costosInput }));
+}
+
+function setupDragAndDrop(inputElement, callback) {
+  const uploadBox = inputElement.closest('.upload-box');
+  if (uploadBox) {
+    uploadBox.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      uploadBox.style.borderColor = '#00b894';
+      uploadBox.style.background = '#e6fffa';
+    });
+    uploadBox.addEventListener('dragleave', (e) => {
+      e.preventDefault();
+      uploadBox.style.borderColor = '';
+      uploadBox.style.background = '';
+    });
+    uploadBox.addEventListener('drop', (e) => {
+      e.preventDefault();
+      uploadBox.style.borderColor = '';
+      uploadBox.style.background = '';
+      if (e.dataTransfer.files.length) {
+        inputElement.files = e.dataTransfer.files;
+        callback(e);
+      }
+    });
+  }
+}
+
+function cargarArchivoVentas(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  if (!libreriaLista('XLSX')) return;
+  
+  const reader = new FileReader();
+  reader.onload = function(evt) {
+    try {
+      const data = new Uint8Array(evt.target.result);
+      const workbook = XLSX.read(data, { type: 'array', cellDates: true });
+      const sheet = workbook.Sheets[workbook.SheetNames[0]];
+      datosVentas = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+      showStatus('✅ Archivo de ventas cargado: ' + datosVentas.length + ' registros', 'success');
+      verificarArchivosCargados();
+    } catch (err) {
+      showStatus('❌ Error al cargar ventas: ' + escapeHTML(err.message), 'error');
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function cargarArchivoCostos(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  if (!libreriaLista('XLSX')) return;
+  
+  const reader = new FileReader();
+  reader.onload = function(evt) {
+    try {
+      const data = new Uint8Array(evt.target.result);
+      const workbook = XLSX.read(data, { type: 'array', cellDates: true });
+      const sheet = workbook.Sheets[workbook.SheetNames[0]];
+      const costosRaw = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+      
+      // Diccionario de costos por código.
+      // Prioridad: última compra -> reposición -> standard (igual que el Dashboard)
+      datosCostos = {};
+      costosRaw.forEach(row => {
+        const codigo = String(row['Código de artículo'] || '').trim();
+        const precioCosto =
+          parseNumeroAR(row['Importe moneda corriente última compra']) ||
+          parseNumeroAR(row['Importe reposición']) ||
+          parseNumeroAR(row['Importe moneda corriente costo standard']);
+        if (codigo && precioCosto > 0) {
+          datosCostos[codigo] = precioCosto;
+        }
+      });
+      
+      showStatus('✅ Archivo de costos cargado: ' + Object.keys(datosCostos).length + ' productos', 'success');
+      verificarArchivosCargados();
+    } catch (err) {
+      showStatus('❌ Error al cargar costos: ' + escapeHTML(err.message), 'error');
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function verificarArchivosCargados() {
+  if (datosVentas.length > 0 && Object.keys(datosCostos).length > 0) {
+    procesarDatos();
+  }
+}
+
+function procesarDatos() {
+  datosCombinados = datosVentas.map(venta => {
+    const codigo = String(venta['Cód. Artículo'] || '').trim();
+    const cantidad = parseNumeroAR(venta['Cantidad']);
+    const totalVenta = parseNumeroAR(venta['Total']);
+    const precioVentaUnit = cantidad > 0 ? totalVenta / cantidad : 0;
+    
+    const precioCostoUnit = datosCostos[codigo] || 0;
+    const totalCosto = cantidad * precioCostoUnit;
+    const ganancia = totalVenta - totalCosto;
+    const margen = totalVenta > 0 ? (ganancia / totalVenta) * 100 : 0;
+    
+    // Conversión de fecha unificada en ../js/comun.js
+    const fecha = parseFechaISO(venta['Fecha de emisión']);
+    
+    return {
+      codigo: codigo,
+      descripcion: venta['Descripción'] || '',
+      clasificacion: venta['Clasificación'] || '',
+      cantidad: cantidad,
+      precioVentaUnit: precioVentaUnit,
+      precioCostoUnit: precioCostoUnit,
+      totalVenta: totalVenta,
+      totalCosto: totalCosto,
+      ganancia: ganancia,
+      margen: margen,
+      cliente: venta['Razón Social'] || '',
+      fecha: fecha
+    };
+  });
+  
+  cargarFiltros();
+  actualizarTodo();
+  ['kpiSection', 'filtersCard', 'chartsSection', 'tableCard'].forEach(id => {
+    document.getElementById(id)?.classList.remove('hidden');
+  });
+}
+
+function showStatus(msg, type) {
+  const el = document.getElementById('statusMsg');
+  el.innerHTML = `<div class="status-msg status-${type}">${msg}</div>`;
+}
+
+function cargarFiltros() {
+  // llenarSelect (comun.js): opciones seguras por DOM, value crudo para comparar
+  llenarSelect(document.getElementById('filterClasificacion'), datosCombinados.map(d => d.clasificacion), 'Todas');
+  llenarSelect(document.getElementById('filterCliente'), datosCombinados.map(d => d.cliente), 'Todos');
+  
+  vincularFiltrosUnaVez(
+    ['filterClasificacion', 'filterCliente', 'filterMargenMin', 'filterFechaDesde', 'filterFechaHasta', 'filterBusqueda'],
+    aplicarFiltros
+  );
+}
+
+function filtrarDatos() {
+  const clasificacion = document.getElementById('filterClasificacion')?.value;
+  const cliente = document.getElementById('filterCliente')?.value;
+  const margenMin = parseFloat(document.getElementById('filterMargenMin')?.value) || 0;
+  const fechaDesde = document.getElementById('filterFechaDesde')?.value;
+  const fechaHasta = document.getElementById('filterFechaHasta')?.value;
+  const busqueda = document.getElementById('filterBusqueda')?.value.toLowerCase();
+  
+  return datosCombinados.filter(d => {
+    if (clasificacion && d.clasificacion !== clasificacion) return false;
+    if (cliente && d.cliente !== cliente) return false;
+    if (margenMin && d.margen < margenMin) return false;
+    if (fechaDesde && d.fecha < fechaDesde) return false;
+    if (fechaHasta && d.fecha > fechaHasta) return false;
+    if (busqueda && !d.descripcion.toLowerCase().includes(busqueda)) return false;
+    return true;
+  });
+}
+
+// Cache del último conjunto filtrado: changePage no repite la lógica de filtros
+let filtradosActuales = [];
+
+function aplicarFiltros() {
+  filtradosActuales = filtrarDatos();
+  
+  currentPage = 1;
+  actualizarKPIs(filtradosActuales);
+  actualizarTabla(filtradosActuales);
+  actualizarGraficos(filtradosActuales);
+}
+
+function resetFiltros() {
+  ['filterClasificacion', 'filterCliente', 'filterMargenMin', 'filterFechaDesde', 'filterFechaHasta', 'filterBusqueda'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  currentPage = 1;
+  filtradosActuales = [...datosCombinados];
+  actualizarKPIs(filtradosActuales);
+  actualizarTabla(filtradosActuales);
+  actualizarGraficos(filtradosActuales);
+}
+
+function actualizarTodo() {
+  filtradosActuales = [...datosCombinados];
+  actualizarKPIs(filtradosActuales);
+  actualizarTabla(filtradosActuales);
+  actualizarGraficos(filtradosActuales);
+}
+
+function actualizarKPIs(datos) {
+  const totalVentas = datos.reduce((sum, d) => sum + d.totalVenta, 0);
+  const totalCostos = datos.reduce((sum, d) => sum + d.totalCosto, 0);
+  const gananciaBruta = totalVentas - totalCostos;
+  const margenPromedio = totalVentas > 0 ? (gananciaBruta / totalVentas) * 100 : 0;
+  
+  document.getElementById('kpiVentas').textContent = '$' + totalVentas.toLocaleString('es-AR', {maximumFractionDigits: 2});
+  document.getElementById('kpiCostos').textContent = '$' + totalCostos.toLocaleString('es-AR', {maximumFractionDigits: 2});
+  document.getElementById('kpiGanancia').textContent = '$' + gananciaBruta.toLocaleString('es-AR', {maximumFractionDigits: 2});
+  document.getElementById('kpiMargen').textContent = margenPromedio.toFixed(2) + '%';
+  
+  // Color del margen
+  const kpiGanancia = document.getElementById('kpiGanancia').parentElement;
+  if (gananciaBruta > 0) {
+    kpiGanancia.classList.add('success');
+    kpiGanancia.classList.remove('danger');
+  } else {
+    kpiGanancia.classList.add('danger');
+    kpiGanancia.classList.remove('success');
+  }
+}
+
+let currentPage = 1;
+const itemsPerPage = 100;
+
+function actualizarTabla(datos) {
+  const tbody = document.getElementById('tbodyCostos');
+  if (!tbody) return;
+  
+  const totalPages = Math.ceil(datos.length / itemsPerPage);
+  if (currentPage > totalPages && totalPages > 0) currentPage = totalPages;
+  if (currentPage < 1) currentPage = 1;
+  
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const pageData = datos.slice(startIndex, startIndex + itemsPerPage);
+  
+  const fragment = document.createDocumentFragment();
+  
+  pageData.forEach(d => {
+    let margenClass = 'margen-positivo';
+    if (d.margen < 0) margenClass = 'margen-negativo';
+    else if (d.margen < 20) margenClass = 'margen-alerta';
+    
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+        <td>${escapeHTML(d.codigo)}</td>
+        <td>${escapeHTML(d.descripcion)}</td>
+        <td>${escapeHTML(d.clasificacion)}</td>
+        <td>${d.cantidad.toLocaleString('es-AR')}</td>
+        <td>$${d.precioVentaUnit.toLocaleString('es-AR', {maximumFractionDigits: 2})}</td>
+        <td>$${d.precioCostoUnit.toLocaleString('es-AR', {maximumFractionDigits: 2})}</td>
+        <td class="total-ventas-cell">$${d.totalVenta.toLocaleString('es-AR', {maximumFractionDigits: 2})}</td>
+        <td class="total-costos-cell">$${d.totalCosto.toLocaleString('es-AR', {maximumFractionDigits: 2})}</td>
+        <td class="ganancia-cell ${d.ganancia >= 0 ? 'margen-positivo' : 'margen-negativo'}">$${d.ganancia.toLocaleString('es-AR', {maximumFractionDigits: 2})}</td>
+        <td class="${margenClass}">${d.margen.toFixed(2)}%</td>
+        <td>${escapeHTML(d.cliente)}</td>
+        <td>${d.fecha}</td>
+    `;
+    fragment.appendChild(tr);
+  });
+  
+  tbody.innerHTML = '';
+  tbody.appendChild(fragment);
+  
+  renderPagination(totalPages, tbody, datos.length);
+}
+
+function renderPagination(totalPages, tbody, totalItems) {
+  let paginationContainer = document.getElementById('paginationContainer');
+  if (!paginationContainer) {
+    paginationContainer = document.createElement('div');
+    paginationContainer.id = 'paginationContainer';
+    paginationContainer.style = 'display: flex; justify-content: space-between; align-items: center; margin-top: 15px; padding: 10px; background: #f8f9fa; border-radius: 8px;';
+    tbody.parentElement.parentElement.appendChild(paginationContainer);
+  }
+  
+  paginationContainer.innerHTML = `
+    <div style="font-size: 0.9rem; color: #636e72;">
+      Mostrando ${totalItems === 0 ? 0 : ((currentPage - 1) * itemsPerPage) + 1} a ${Math.min(currentPage * itemsPerPage, totalItems)} de ${totalItems} registros
+    </div>
+    <div style="display: flex; gap: 10px; align-items: center;">
+      <button onclick="changePage(-1)" ${currentPage === 1 ? 'disabled' : ''} style="padding: 8px 15px; border-radius: 5px; cursor: pointer; border: 1px solid #ddd; background: ${currentPage === 1 ? '#eee' : '#fff'}; color: ${currentPage === 1 ? '#aaa' : '#2d3436'}; font-weight: 600;">Anterior</button>
+      <span style="font-weight: bold; color: #2d3436; margin: 0 10px;">Página ${currentPage} de ${totalPages || 1}</span>
+      <button onclick="changePage(1)" ${currentPage === totalPages || totalPages === 0 ? 'disabled' : ''} style="padding: 8px 15px; border-radius: 5px; cursor: pointer; border: 1px solid #ddd; background: ${currentPage === totalPages || totalPages === 0 ? '#eee' : '#fff'}; color: ${currentPage === totalPages || totalPages === 0 ? '#aaa' : '#2d3436'}; font-weight: 600;">Siguiente</button>
+    </div>
+  `;
+}
+
+window.changePage = function(delta) {
+  currentPage += delta;
+  // Usa el último conjunto filtrado (sin repetir la lógica de filtros)
+  actualizarTabla(filtradosActuales.length ? filtradosActuales : datosCombinados);
+};
+
+// escapeHTML y utilidades ahora viven en ../js/comun.js
+
+function actualizarGraficos(datos) {
+  // Margen por clasificación
+  const margenPorClas = calcularPromedioPorGrupo(datos, 'clasificacion', 'margen');
+  renderChart('chartMargenClas', 'bar', {
+    labels: margenPorClas.labels,
+    datasets: [{
+      label: 'Margen %',
+      data: margenPorClas.values,
+      backgroundColor: margenPorClas.values.map(v => v >= 0 ? '#00b894' : '#d63031')
+    }]
+  });
+  
+  // Ventas vs Costos
+  const totalVentas = datos.reduce((s, d) => s + d.totalVenta, 0);
+  const totalCostos = datos.reduce((s, d) => s + d.totalCosto, 0);
+  renderChart('chartVentasCostos', 'doughnut', {
+    labels: ['Ventas', 'Costos'],
+    datasets: [{
+      data: [totalVentas, totalCostos],
+      backgroundColor: ['#f1c40f', '#636e72']
+    }]
+  });
+  
+  // Top 10 productos más rentables
+  const topRentables = datos
+    .filter(d => d.ganancia > 0)
+    .sort((a, b) => b.ganancia - a.ganancia)
+    .slice(0, 10);
+  renderChart('chartTopRentables', 'bar', {
+    labels: topRentables.map(d => d.descripcion.substring(0, 30)),
+    datasets: [{
+      label: 'Ganancia ($)',
+      data: topRentables.map(d => d.ganancia),
+      backgroundColor: '#f1c40f'
+    }]
+  }, true);
+  
+  // Distribución de márgenes
+  const rangosMargen = {
+    'Negativo': datos.filter(d => d.margen < 0).length,
+    '0-20%': datos.filter(d => d.margen >= 0 && d.margen < 20).length,
+    '20-40%': datos.filter(d => d.margen >= 20 && d.margen < 40).length,
+    '40-60%': datos.filter(d => d.margen >= 40 && d.margen < 60).length,
+    '+60%': datos.filter(d => d.margen >= 60).length
+  };
+  renderChart('chartDistribucionMargen', 'pie', {
+    labels: Object.keys(rangosMargen),
+    datasets: [{
+      data: Object.values(rangosMargen),
+      backgroundColor: ['#d63031', '#fdcb6e', '#f1c40f', '#00b894', '#00cec9']
+    }]
+  });
+}
+
+function calcularPromedioPorGrupo(datos, campo, valorCampo) {
+  const grupos = {};
+  datos.forEach(d => {
+    const key = d[campo] || 'Sin dato';
+    if (!grupos[key]) grupos[key] = { suma: 0, count: 0 };
+    grupos[key].suma += d[valorCampo];
+    grupos[key].count++;
+  });
+  
+  const result = Object.entries(grupos)
+    .map(([label, data]) => ({ label, value: data.suma / data.count }))
+    .sort((a, b) => b.value - a.value);
+  
+  return {
+    labels: result.map(r => r.label),
+    values: result.map(r => r.value)
+  };
+}
+
+function renderChart(id, type, data, horizontal = false) {
+  if (charts[id]) charts[id].destroy();
+  
+  const ctx = document.getElementById(id).getContext('2d');
+  const options = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: {
+        display: ['doughnut', 'pie'].includes(type),
+        position: 'right',
+        labels: { color: '#2d3436', font: { weight: '600' } }
+      },
+      tooltip: {
+        backgroundColor: '#2d3436',
+        titleColor: '#f1c40f',
+        bodyColor: '#ffffff',
+        borderColor: '#f1c40f',
+        borderWidth: 2
+      }
+    },
+    scales: ['doughnut', 'pie'].includes(type) ? {} : {
+      x: { display: true, ticks: { color: '#636e72' }, grid: { color: '#dfe6e9' } },
+      y: { beginAtZero: true, ticks: { color: '#636e72' }, grid: { color: '#dfe6e9' } }
+    },
+    indexAxis: horizontal ? 'y' : 'x'
+  };
+  
+  charts[id] = new Chart(ctx, { type: type, data: data, options: options });
+}
+
+window.exportarExcelDashboard = async function() {
+  if (!libreriaLista('ExcelJS')) return;
+  try {
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet('Análisis Costos');
+  
+  sheet.columns = [
+    { header: 'Código', key: 'codigo', width: 15 },
+    { header: 'Producto', key: 'descripcion', width: 30 },
+    { header: 'Clasificación', key: 'clasificacion', width: 20 },
+    { header: 'Cantidad', key: 'cantidad', width: 10 },
+    { header: 'Precio Venta Unit.', key: 'precioVentaUnit', width: 15 },
+    { header: 'Precio Costo Unit.', key: 'precioCostoUnit', width: 15 },
+    { header: 'Total Ventas', key: 'totalVenta', width: 15 },
+    { header: 'Total Costos', key: 'totalCosto', width: 15 },
+    { header: 'Ganancia', key: 'ganancia', width: 15 },
+    { header: 'Margen %', key: 'margen', width: 10 },
+    { header: 'Cliente', key: 'cliente', width: 25 },
+    { header: 'Fecha', key: 'fecha', width: 15 }
+  ];
+  
+  sheet.addRows(datosCombinados);
+  sheet.getRow(1).font = { bold: true };
+  sheet.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF00b894' } };
+  
+  const dashSheet = workbook.addWorksheet('Dashboard');
+  dashSheet.getColumn('A').width = 2;
+  
+  let currentImageRow = 2;
+  const chartIds = ['chartMargenClas', 'chartVentasCostos', 'chartTopRentables', 'chartDistribucionMargen'];
+  
+  for (let id of chartIds) {
+    const canvas = document.getElementById(id);
+    if (canvas) {
+      const base64Image = canvas.toDataURL('image/png');
+      const imageId = workbook.addImage({ base64: base64Image, extension: 'png' });
+      dashSheet.addImage(imageId, {
+        tl: { col: 1, row: currentImageRow },
+        ext: { width: 500, height: 300 }
+      });
+      currentImageRow += 16;
+    }
+  }
+  
+  const buffer = await workbook.xlsx.writeBuffer();
+    const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    descargarBlob(blob, 'Costos_Dashboard.xlsx');
+  } catch (err) {
+    console.error('Error al exportar Excel:', err);
+    alert('❌ Error al exportar a Excel: ' + (err && err.message ? err.message : 'desconocido'));
+  }
+};
+
+window.exportarPDF = function() {
+  if (!libreriaLista('html2pdf')) return;
+  const element = document.createElement('div');
+  
+  const kpis = document.getElementById('kpiSection').cloneNode(true);
+  kpis.style.display = 'grid';
+  element.appendChild(kpis);
+  
+  const chartsGrid = document.createElement('div');
+  chartsGrid.style.display = 'grid';
+  chartsGrid.style.gridTemplateColumns = 'repeat(2, 1fr)';
+  chartsGrid.style.gap = '20px';
+  chartsGrid.style.marginTop = '20px';
+  
+  const chartIds = ['chartMargenClas', 'chartVentasCostos', 'chartTopRentables', 'chartDistribucionMargen'];
+  chartIds.forEach(id => {
+    const canvas = document.getElementById(id);
+    if (canvas) {
+      const img = document.createElement('img');
+      img.src = canvas.toDataURL('image/png');
+      img.style.width = '100%';
+      chartsGrid.appendChild(img);
+    }
+  });
+  element.appendChild(chartsGrid);
+  
+  const opt = {
+    margin: 10,
+    filename: 'Reporte_Costos.pdf',
+    image: { type: 'jpeg', quality: 0.98 },
+    html2canvas: { scale: 2 },
+    jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }
+  };
+  html2pdf().set(opt).from(element).save();
+};
