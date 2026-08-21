@@ -1,5 +1,5 @@
-﻿// ============================================
-// ANÃLISIS DE STOCK - VERSIÃ“N CORREGIDA
+// ============================================
+// ANÁLISIS DE STOCK - VERSIÓN CORREGIDA
 // ============================================
 
 let datosStock = [];
@@ -50,21 +50,21 @@ function handleFile(e) {
       const json = XLSX.utils.sheet_to_json(sheet, { defval: '' });
       
       if (!json.length) {
-        showStatus('âŒ El archivo no contiene filas de datos.', 'error');
+        showStatus('❌ El archivo no contiene filas de datos.', 'error');
         return;
       }
       
       procesarDatos(json);
-      showStatus(`âœ… Archivo cargado: ${datosStock.length} movimientos procesados`, 'success');
+      showStatus(`✅ Archivo cargado: ${datosStock.length} movimientos procesados`, 'success');
     } catch (err) {
       console.error('Error:', err);
-      showStatus('âŒ Error al procesar: ' + escapeHTML(err.message), 'error');
+      showStatus('❌ Error al procesar: ' + escapeHTML(err.message), 'error');
     }
   };
   reader.readAsArrayBuffer(file);
 }
 
-// Parseo delegado a ../js/comun.js (una sola implementaciÃ³n para todo el portal)
+// Parseo delegado a ../js/comun.js (una sola implementación para todo el portal)
 function parseDate(fecha) {
   return parseFechaISO(fecha);
 }
@@ -75,8 +75,8 @@ function parseNumber(val) {
 
 function procesarDatos(json) {
   datosStock = json.map(row => {
-    const codigo = String(row['COD_ARTIC'] || row['CÃ³d. ArtÃ­culo'] || '').trim();
-    const descripcion = String(row['DES_ARTIC'] || row['DescripciÃ³n'] || '');
+    const codigo = String(row['COD_ARTIC'] || row['Cód. Artículo'] || '').trim();
+    const descripcion = String(row['DES_ARTIC'] || row['Descripción'] || '');
     const fechaSalAnt = parseDate(row['FEC_SALANT']);
     const saldoAnte = parseNumber(row['SALDO_ANTE']);
     const fechaMov = parseDate(row['FECHA_MOV']);
@@ -109,12 +109,12 @@ function procesarDatos(json) {
   datosFiltrados = [...datosStock];
   cargarFiltros();
   
-  // Mostrar secciones (con verificaciÃ³n de existencia)
+  // Mostrar secciones (con verificación de existencia)
   ['kpiSection', 'filtersCard', 'chartsSection', 'tableCard'].forEach(id => {
     document.getElementById(id)?.classList.remove('hidden');
   });
   
-  // Renderizar despuÃ©s de que el DOM estÃ© visible
+  // Renderizar después de que el DOM esté visible
   setTimeout(() => {
     actualizarTodo();
   }, 100);
@@ -131,11 +131,11 @@ function cargarFiltros() {
   llenarSelect(document.getElementById('filterTipoComp'), datosStock.map(d => d.tipoComp), 'Todos');
   llenarSelect(document.getElementById('filterOrigen'), datosStock.map(d => d.origen), 'Todos');
   
-  // Prefijo visual "DepÃ³sito X" sin alterar el value crudo usado en el filtro
+  // Prefijo visual "Depósito X" sin alterar el value crudo usado en el filtro
   const selDep = document.getElementById('filterDeposito');
   if (selDep) {
     [...selDep.options].forEach(o => {
-      if (o.value) o.textContent = 'DepÃ³sito ' + o.value;
+      if (o.value) o.textContent = 'Depósito ' + o.value;
     });
   }
   
@@ -249,7 +249,7 @@ function renderPagination(totalPages, tbody) {
     </div>
     <div style="display: flex; gap: 10px; align-items: center;">
       <button onclick="changePage(-1)" ${currentPage === 1 ? 'disabled' : ''} style="padding: 8px 15px; border-radius: 5px; cursor: pointer; border: 1px solid #ddd; background: ${currentPage === 1 ? '#eee' : '#fff'}; color: ${currentPage === 1 ? '#aaa' : TEMA_TXT()}; font-weight: 600;">Anterior</button>
-      <span style="font-weight: bold; color: #2d3436; margin: 0 10px;">PÃ¡gina ${currentPage} de ${totalPages || 1}</span>
+      <span style="font-weight: bold; color: #2d3436; margin: 0 10px;">Página ${currentPage} de ${totalPages || 1}</span>
       <button onclick="changePage(1)" ${currentPage === totalPages || totalPages === 0 ? 'disabled' : ''} style="padding: 8px 15px; border-radius: 5px; cursor: pointer; border: 1px solid #ddd; background: ${currentPage === totalPages || totalPages === 0 ? '#eee' : '#fff'}; color: ${currentPage === totalPages || totalPages === 0 ? '#aaa' : TEMA_TXT()}; font-weight: 600;">Siguiente</button>
     </div>
   `;
@@ -269,14 +269,14 @@ function actualizarGraficos() {
   });
   charts = {};
   
-  // Movimientos por depÃ³sito
+  // Movimientos por depósito
   const movPorDep = agrupar(datosFiltrados, 'deposito', 'entrada', 'count');
   renderChart('chartDepositos', 'bar', {
     labels: movPorDep.labels.map(l => `Dep. ${l}`),
     datasets: [{ label: 'Cantidad de Movimientos', data: movPorDep.values, backgroundColor: '#f1c40f' }]
   });
   
-  // Entradas vs Salidas por depÃ³sito
+  // Entradas vs Salidas por depósito
   const entradasPorDep = agrupar(datosFiltrados, 'deposito', 'entrada', 'sum');
   const salidasPorDep = agrupar(datosFiltrados, 'deposito', 'salida', 'sum');
   renderChart('chartEntradasSalidas', 'bar', {
@@ -287,10 +287,10 @@ function actualizarGraficos() {
     ]
   });
   
-  // Top 10 productos mÃ¡s movidos
+  // Top 10 productos más movidos
   const movPorProd = {};
   datosFiltrados.forEach(d => {
-    const key = d.descripcion || 'Sin descripciÃ³n';
+    const key = d.descripcion || 'Sin descripción';
     if (!movPorProd[key]) movPorProd[key] = 0;
     movPorProd[key] += d.entrada + d.salida;
   });
@@ -362,9 +362,9 @@ window.exportarExcelDashboard = async function() {
   const sheet = workbook.addWorksheet('Control de Stock');
   
   sheet.columns = [
-    { header: 'CÃ³digo', key: 'codigo', width: 15 },
-    { header: 'DescripciÃ³n', key: 'descripcion', width: 30 },
-    { header: 'DepÃ³sito', key: 'deposito', width: 20 },
+    { header: 'Código', key: 'codigo', width: 15 },
+    { header: 'Descripción', key: 'descripcion', width: 30 },
+    { header: 'Depósito', key: 'deposito', width: 20 },
     { header: 'Origen', key: 'origen', width: 15 },
     { header: 'Tipo Comp.', key: 'tipoComp', width: 15 },
     { header: 'Nro Comp.', key: 'nroComp', width: 15 },
@@ -382,7 +382,7 @@ window.exportarExcelDashboard = async function() {
   dashSheet.getColumn('A').width = 2;
   
   let currentImageRow = 2;
-  // IDs reales de los grÃ¡ficos renderizados en actualizarGraficos()
+  // IDs reales de los gráficos renderizados en actualizarGraficos()
   const chartIds = ['chartDepositos', 'chartEntradasSalidas', 'chartTopProductos', 'chartTiposComp'];
   
   for (let id of chartIds) {
@@ -403,7 +403,7 @@ window.exportarExcelDashboard = async function() {
     descargarBlob(blob, 'Stock_Dashboard.xlsx');
   } catch (err) {
     console.error('Error al exportar Excel:', err);
-    alert('âŒ Error al exportar a Excel: ' + (err && err.message ? err.message : 'desconocido'));
+    alert('❌ Error al exportar a Excel: ' + (err && err.message ? err.message : 'desconocido'));
   }
 };
 
@@ -421,7 +421,7 @@ window.exportarPDF = function() {
   chartsGrid.style.gap = '20px';
   chartsGrid.style.marginTop = '20px';
   
-  // IDs reales de los grÃ¡ficos renderizados en actualizarGraficos()
+  // IDs reales de los gráficos renderizados en actualizarGraficos()
   const chartIds = ['chartDepositos', 'chartEntradasSalidas', 'chartTopProductos', 'chartTiposComp'];
   chartIds.forEach(id => {
     const canvas = document.getElementById(id);

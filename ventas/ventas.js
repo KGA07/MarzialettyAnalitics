@@ -1,4 +1,4 @@
-﻿let datosOriginales = [];
+let datosOriginales = [];
 let datosFiltrados = [];
 let charts = {};
 
@@ -46,13 +46,13 @@ function handleFile(e) {
       const sheet = workbook.Sheets[workbook.SheetNames[0]];
       const json = XLSX.utils.sheet_to_json(sheet, { defval: '' });
       if (!json.length) {
-        showStatus('âŒ El archivo no contiene filas de datos.', 'error');
+        showStatus('❌ El archivo no contiene filas de datos.', 'error');
         return;
       }
       procesarDatos(json);
-      showStatus(`âœ… Archivo cargado exitosamente: ${json.length} registros procesados`, 'success');
+      showStatus(`✅ Archivo cargado exitosamente: ${json.length} registros procesados`, 'success');
     } catch (err) {
-      showStatus('âŒ Error al procesar el archivo: AsegÃºrese de que el formato sea correcto. ' + escapeHTML(err.message), 'error');
+      showStatus('❌ Error al procesar el archivo: Asegúrese de que el formato sea correcto. ' + escapeHTML(err.message), 'error');
     }
   };
   reader.readAsArrayBuffer(file);
@@ -60,21 +60,21 @@ function handleFile(e) {
 
 function procesarDatos(json) {
   datosOriginales = json.map(row => {
-    const descAdic = parseNumeroAR(row['DescripciÃ³n Adicional'] || row['Descripcion Adicional']);
+    const descAdic = parseNumeroAR(row['Descripción Adicional'] || row['Descripcion Adicional']);
     const cantidad = parseNumeroAR(row['Cantidad']);
     const total = parseNumeroAR(row['Total']);
-    // ConversiÃ³n de fecha unificada en ../js/comun.js
-    const fecha = parseFechaISO(row['Fecha de emisiÃ³n'] || row['Fecha de emision']);
+    // Conversión de fecha unificada en ../js/comun.js
+    const fecha = parseFechaISO(row['Fecha de emisión'] || row['Fecha de emision']);
     
     return {
-      codigo: row['CÃ³d. ArtÃ­culo'] || row['Cod. ArtÃ­culo'] || '',
-      descripcion: row['DescripciÃ³n'] || '',
+      codigo: row['Cód. Artículo'] || row['Cod. Artículo'] || '',
+      descripcion: row['Descripción'] || '',
       descAdicional: descAdic,
       cantidad: cantidad,
       litros: descAdic * cantidad,
       total: total,
-      cliente: row['RazÃ³n Social'] || row['Razon Social'] || '',
-      clasificacion: row['ClasificaciÃ³n'] || row['Clasificacion'] || '',
+      cliente: row['Razón Social'] || row['Razon Social'] || '',
+      clasificacion: row['Clasificación'] || row['Clasificacion'] || '',
       fecha: fecha,
       tipo: row['Tipo de comprobante'] || '',
       nroComprobante: row['Nro. comprobante'] || ''
@@ -135,7 +135,7 @@ function aplicarFiltros() {
   actualizarTodo();
 }
 
-// Expone funciones al scope global si estÃ¡n siendo llamadas desde HTML inline (onclick="...")
+// Expone funciones al scope global si están siendo llamadas desde HTML inline (onclick="...")
 window.resetFiltros = function() {
   ['filterClasificacion','filterCliente','filterTipo','filterFechaDesde','filterFechaHasta','filterBusqueda'].forEach(id => {
     const el = document.getElementById(id);
@@ -224,7 +224,7 @@ function renderPagination(totalPages, tbody) {
     </div>
     <div style="display: flex; gap: 10px; align-items: center;">
       <button onclick="changePage(-1)" ${currentPage === 1 ? 'disabled' : ''} style="padding: 8px 15px; border-radius: 5px; cursor: pointer; border: 1px solid #ddd; background: ${currentPage === 1 ? '#eee' : '#fff'}; color: ${currentPage === 1 ? '#aaa' : TEMA_TXT()}; font-weight: 600;">Anterior</button>
-      <span style="font-weight: bold; color: #2d3436; margin: 0 10px;">PÃ¡gina ${currentPage} de ${totalPages || 1}</span>
+      <span style="font-weight: bold; color: #2d3436; margin: 0 10px;">Página ${currentPage} de ${totalPages || 1}</span>
       <button onclick="changePage(1)" ${currentPage === totalPages || totalPages === 0 ? 'disabled' : ''} style="padding: 8px 15px; border-radius: 5px; cursor: pointer; border: 1px solid #ddd; background: ${currentPage === totalPages || totalPages === 0 ? '#eee' : '#fff'}; color: ${currentPage === totalPages || totalPages === 0 ? '#aaa' : TEMA_TXT()}; font-weight: 600;">Siguiente</button>
     </div>
   `;
@@ -340,31 +340,31 @@ window.exportarExcelDashboard = async function() {
   
   // Agregar datos
   sheet.columns = [
-    { header: 'CÃ³digo', key: 'codigo', width: 15 },
-    { header: 'DescripciÃ³n', key: 'descripcion', width: 30 },
+    { header: 'Código', key: 'codigo', width: 15 },
+    { header: 'Descripción', key: 'descripcion', width: 30 },
     { header: 'Litros/Unidad', key: 'descAdicional', width: 15 },
     { header: 'Cantidad', key: 'cantidad', width: 10 },
     { header: 'Litros Totales', key: 'litros', width: 15 },
     { header: 'Total ($)', key: 'total', width: 15 },
     { header: 'Cliente', key: 'cliente', width: 25 },
-    { header: 'ClasificaciÃ³n', key: 'clasificacion', width: 20 },
+    { header: 'Clasificación', key: 'clasificacion', width: 20 },
     { header: 'Fecha', key: 'fecha', width: 15 },
     { header: 'Tipo', key: 'tipo', width: 10 }
   ];
   
   sheet.addRows(datosFiltrados);
   
-  // Configurar estilos bÃ¡sicos
+  // Configurar estilos básicos
   sheet.getRow(1).font = { bold: true };
   sheet.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFf1c40f' } };
   
-  // Crear hoja de Dashboard para los grÃ¡ficos
+  // Crear hoja de Dashboard para los gráficos
   const dashSheet = workbook.addWorksheet('Dashboard');
   dashSheet.getColumn('A').width = 2;
   
   let currentImageRow = 2;
   
-  // Agregar grÃ¡ficos
+  // Agregar gráficos
   const chartIds = ['chartClasificacion', 'chartVentas', 'chartClientes', 'chartFechas', 'chartProductos', 'chartTipos'];
   
   for (let id of chartIds) {
@@ -388,7 +388,7 @@ window.exportarExcelDashboard = async function() {
     descargarBlob(blob, 'Ventas_Dashboard.xlsx');
   } catch (err) {
     console.error('Error al exportar Excel:', err);
-    alert('âŒ Error al exportar a Excel: ' + (err && err.message ? err.message : 'desconocido'));
+    alert('❌ Error al exportar a Excel: ' + (err && err.message ? err.message : 'desconocido'));
   }
 };
 
@@ -401,7 +401,7 @@ window.exportarPDF = function() {
   kpis.style.display = 'grid';
   element.appendChild(kpis);
   
-  // Clonar GrÃ¡ficos (necesitamos las imÃ¡genes ya que los canvas no se clonan bien con HTML2PDF sin configuraciÃ³n extra)
+  // Clonar Gráficos (necesitamos las imágenes ya que los canvas no se clonan bien con HTML2PDF sin configuración extra)
   const chartsGrid = document.createElement('div');
   chartsGrid.style.display = 'grid';
   chartsGrid.style.gridTemplateColumns = 'repeat(2, 1fr)';

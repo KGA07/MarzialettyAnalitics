@@ -1,6 +1,6 @@
-﻿// ============================================
-// DASHBOARD ANALÃTICO - VENTAS, COMPRAS Y STOCK
-// Render dinÃ¡mico desde archivos cargados
+// ============================================
+// DASHBOARD ANALÍTICO - VENTAS, COMPRAS Y STOCK
+// Render dinámico desde archivos cargados
 // ============================================
 
 'use strict';
@@ -11,12 +11,12 @@ const DashboardState = {
 };
 
 // ============================================
-// INICIALIZACIÃ“N
+// INICIALIZACIÓN
 // ============================================
 
 document.addEventListener('DOMContentLoaded', () => {
   const resumen = DataManager.init();
-  console.log('ðŸš€ Dashboard inicializado - modo:', resumen.modo);
+  console.log('🚀 Dashboard inicializado - modo:', resumen.modo);
 
   setupCargaArchivos();
   setupFiltros();
@@ -24,14 +24,14 @@ document.addEventListener('DOMContentLoaded', () => {
   setupAcciones();
   setupComparador();
 
-  // El tema claro/oscuro re-renderiza los grÃ¡ficos con sus nuevos colores
+  // El tema claro/oscuro re-renderiza los gráficos con sus nuevos colores
   window.addEventListener('tema-cambiado', () => refrescar());
 
   refrescar();
 });
 
 // ============================================
-// CICLO DE ACTUALIZACIÃ“N
+// CICLO DE ACTUALIZACIÓN
 // ============================================
 
 function refrescar() {
@@ -107,7 +107,7 @@ function poblarFiltros() {
   const selPeriodo = document.getElementById('filterPeriodo');
   if (selPeriodo) {
     const actual = selPeriodo.value || 'todos';
-    const opciones = ['<option value="todos">Todos los perÃ­odos</option>']
+    const opciones = ['<option value="todos">Todos los períodos</option>']
       .concat(modelo.meses.map(m => `<option value="${m.key}">${m.label}</option>`));
     selPeriodo.innerHTML = opciones.join('');
     selPeriodo.value = [...selPeriodo.options].some(o => o.value === actual) ? actual : 'todos';
@@ -116,7 +116,7 @@ function poblarFiltros() {
   const selSuc = document.getElementById('filterSucursal');
   if (selSuc) {
     const actual = selSuc.value || 'todos';
-    const opciones = ['<option value="todos">Todos los depÃ³sitos</option>']
+    const opciones = ['<option value="todos">Todos los depósitos</option>']
       .concat(modelo.depositos.map(d => `<option value="${d.code}">${d.label}</option>`));
     selSuc.innerHTML = opciones.join('');
     selSuc.value = [...selSuc.options].some(o => o.value === actual) ? actual : 'todos';
@@ -167,9 +167,9 @@ async function procesarArchivos(files) {
   for (const file of Array.from(files)) {
     try {
       const res = await DataManager.cargarArchivo(file, etiquetas);
-      console.log(`ðŸ“¥ ${file.name}: ${res.tipo} (${res.meta.filas} filas)`);
+      console.log(`📥 ${file.name}: ${res.tipo} (${res.meta.filas} filas)`);
     } catch (error) {
-      console.error('âŒ', error);
+      console.error('❌', error);
       mostrarErrorArchivo(file.name, error.message);
     }
   }
@@ -204,10 +204,10 @@ function actualizarEstadosCarga() {
       status.classList.add('ok');
       const f = new Date(meta.fechaCarga);
       const cargas = resumen.archivos && resumen.archivos[tipo] > 1
-        ? ` Â· ${resumen.archivos[tipo]} cargas` : '';
-      status.textContent = `âœ“ ${meta.nombre} Â· ${meta.filas} filas${cargas} Â· ${f.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}`;
+        ? ` · ${resumen.archivos[tipo]} cargas` : '';
+      status.textContent = `✓ ${meta.nombre} · ${meta.filas} filas${cargas} · ${f.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}`;
     } else {
-      status.textContent = 'ArrastrÃ¡ el archivo o hacÃ© clic';
+      status.textContent = 'Arrastrá el archivo o hacé clic';
     }
   });
 
@@ -215,10 +215,10 @@ function actualizarEstadosCarga() {
   if (badge) {
     if (resumen.modo === 'real') {
       const activos = Object.values(resumen.tiene).filter(Boolean).length;
-      badge.textContent = `â— Datos reales (${activos}/3 archivos)`;
+      badge.textContent = `● Datos reales (${activos}/3 archivos)`;
       badge.className = 'modo-badge real';
     } else {
-      badge.textContent = 'â— Datos de ejemplo';
+      badge.textContent = '● Datos de ejemplo';
       badge.className = 'modo-badge demo';
     }
   }
@@ -229,7 +229,7 @@ function actualizarEstadosCarga() {
   const hint = document.getElementById('hintArchivos');
   if (hint) {
     hint.textContent = Object.entries(textos)
-      .map(([k, v]) => `${v}: ${resumen.tiene[k] ? 'âœ“' : 'pendiente'}`)
+      .map(([k, v]) => `${v}: ${resumen.tiene[k] ? '✓' : 'pendiente'}`)
       .join('  |  ');
   }
 }
@@ -242,7 +242,7 @@ function actualizarAlertas() {
   (modelo?.alertas || []).forEach(txt => {
     const div = document.createElement('div');
     div.className = 'alerta alerta-info';
-    div.textContent = 'â„¹ï¸ ' + txt;
+    div.textContent = 'ℹ️ ' + txt;
     cont.appendChild(div);
   });
 }
@@ -257,23 +257,23 @@ function actualizarKPIs() {
   const k = m.kpis;
 
   setTexto('kpiVentas', '$ ' + DataManager.fmtMiles(k.ventas));
-  setTexto('kpiCompras', k.compras != null ? '$ ' + DataManager.fmtMiles(k.compras) : 'â€”');
-  setTexto('kpiMargen', k.margenPct != null ? k.margenPct.toFixed(1) + '%' : 'â€”');
-  setTexto('kpiStock', k.stockValorizado != null ? '$ ' + DataManager.fmtMiles(k.stockValorizado) : 'â€”');
+  setTexto('kpiCompras', k.compras != null ? '$ ' + DataManager.fmtMiles(k.compras) : '—');
+  setTexto('kpiMargen', k.margenPct != null ? k.margenPct.toFixed(1) + '%' : '—');
+  setTexto('kpiStock', k.stockValorizado != null ? '$ ' + DataManager.fmtMiles(k.stockValorizado) : '—');
 
-  setTrend('kpiTrendVentas', `${k.registrosVentas} comprobantes Â· ${DataManager.fmtMiles(k.litrosVendidos)} L`, 'neutral');
+  setTrend('kpiTrendVentas', `${k.registrosVentas} comprobantes · ${DataManager.fmtMiles(k.litrosVendidos)} L`, 'neutral');
   setTrend('kpiTrendCompras', `${DataManager.fmtMiles(k.unidadesEntrada)} u. ingresadas`, 'neutral');
   setTrend('kpiTrendMargen', 'Sobre ventas con costo asignado', 'neutral');
   setTrend('kpiTrendStock', `${DataManager.fmtMiles(k.unidadesSalida)} u. egresadas`, 'neutral');
 
-  const etiquetasMetrica = { facturacion: 'FacturaciÃ³n ($)', litros: 'Litros vendidos', unidades: 'Unidades' };
+  const etiquetasMetrica = { facturacion: 'Facturación ($)', litros: 'Litros vendidos', unidades: 'Unidades' };
   setTexto('labelMetricaTop', etiquetasMetrica[m.filtrosAplicados.metrica] || '');
 }
 
 function actualizarBanner() {
   const r = DashboardState.reporte;
   if (!r) return;
-  setTexto('reportePeriodo', r.tituloPeriodo + (r.sucursalFiltro !== 'todas' ? ' Â· ' + r.sucursalFiltro.toUpperCase() : ''));
+  setTexto('reportePeriodo', r.tituloPeriodo + (r.sucursalFiltro !== 'todas' ? ' · ' + r.sucursalFiltro.toUpperCase() : ''));
 }
 
 function actualizarKPIsReporte() {
@@ -287,7 +287,7 @@ function actualizarKPIsReporte() {
   // Ventas totales
   setTexto('krpVentas', '$ ' + DataManager.fmtMiles(k.ventasTotales));
 
-  // VariaciÃ³n vs aÃ±o anterior
+  // Variación vs año anterior
   setTexto('krpAnioPrevio', k.variacion.anioPrevio || '');
   if (k.variacion.disponible) {
     const pct = k.variacion.pct;
@@ -297,8 +297,8 @@ function actualizarKPIsReporte() {
       (delta >= 0 ? '+' : '') + DataManager.fmtMiles(delta) + ' Lts vendidos' +
       (k.variacion.sucursalLider ? ` (${k.variacion.sucursalLider})` : ''));
   } else {
-    setTexto('krpVariacion', 'â€”');
-    setTexto('krpVariacionSub', `Sin datos de ${k.variacion.anioPrevio || 'aÃ±o anterior'} para comparar`);
+    setTexto('krpVariacion', '—');
+    setTexto('krpVariacionSub', `Sin datos de ${k.variacion.anioPrevio || 'año anterior'} para comparar`);
   }
 
   // Stock final
@@ -308,23 +308,23 @@ function actualizarKPIsReporte() {
   setTexto('krpComprasSub', DataManager.fmtMiles(k.comprasLitros) + ' litros comprados');
   setTexto('krpCompras', k.comprasPesos != null ? '$ ' + DataManager.fmtMiles(k.comprasPesos) : 'sin costos');
 
-  // Cobertura de stock (B2): dÃ­as que alcanza el stock al ritmo de venta
+  // Cobertura de stock (B2): días que alcanza el stock al ritmo de venta
   if (k.cobertura && k.cobertura.dias != null) {
-    setTexto('krpCobertura', k.cobertura.dias + ' dÃ­as');
+    setTexto('krpCobertura', k.cobertura.dias + ' días');
     const urgentes = k.cobertura.urgentes.length;
     setTexto('krpCoberturaSub',
       urgentes > 0
-        ? `${urgentes} producto(s) bajo ${k.cobertura.umbralReposicion} dÃ­as: reponer`
-        : `Calculado sobre ${k.cobertura.diasPeriodo} dÃ­as con ventas`);
+        ? `${urgentes} producto(s) bajo ${k.cobertura.umbralReposicion} días: reponer`
+        : `Calculado sobre ${k.cobertura.diasPeriodo} días con ventas`);
   } else {
-    setTexto('krpCobertura', 'â€”');
+    setTexto('krpCobertura', '—');
     setTexto('krpCoberturaSub', 'Requiere movimientos y ventas cargados');
   }
 
-  // SubtÃ­tulo comparativo
+  // Subtítulo comparativo
   const comp = r.charts.comparativoLitros;
   setTexto('subComparativoLitros',
-    comp.disponible ? `${comp.anioPrevio} vs. ${comp.anioActual}` : 'Requiere datos de dos aÃ±os');
+    comp.disponible ? `${comp.anioPrevio} vs. ${comp.anioActual}` : 'Requiere datos de dos años');
 }
 
 function fmtLitros(n) {
@@ -372,7 +372,7 @@ function renderizarTabla() {
   tbody.innerHTML = modelo.tabla.map(t => {
     const margenTxt = t.margenPct != null
       ? `<td class="${t.margenPct >= 0 ? 'variacion-positiva' : 'variacion-negativa'}">${t.margenPct.toFixed(1)}%</td>`
-      : '<td>â€”</td>';
+      : '<td>—</td>';
     return `
       <tr>
         <td><strong>${escapar(t.producto)}</strong></td>
@@ -422,15 +422,15 @@ function setupAcciones() {
 
 // ============================================
 // U2: EXPORTAR PDF DEL REPORTE EJECUTIVO
-// Genera el PDF con banner, KPIs, grÃ¡ficos, clientes,
-// comparador y tabla â€” ocultando las zonas de carga.
+// Genera el PDF con banner, KPIs, gráficos, clientes,
+// comparador y tabla — ocultando las zonas de carga.
 // ============================================
 
 async function exportarPDF() {
   const btn = document.getElementById('btnPDF');
   const textoOriginal = btn ? btn.innerHTML : '';
   if (typeof html2pdf === 'undefined') {
-    alert('El generador de PDF no estÃ¡ disponible (revisÃ¡ tu conexiÃ³n a internet).');
+    alert('El generador de PDF no está disponible (revisá tu conexión a internet).');
     return;
   }
 
@@ -443,7 +443,7 @@ async function exportarPDF() {
 
   if (btn) {
     btn.disabled = true;
-    btn.innerHTML = 'â³ Generando PDF...';
+    btn.innerHTML = '⏳ Generando PDF...';
   }
 
   const contenedor = document.querySelector('.container');
@@ -469,9 +469,9 @@ async function exportarPDF() {
 }
 
 // ============================================
-// EXPORTACIÃ“N A EXCEL
-// Con grÃ¡ficos embebidos como imÃ¡genes +
-// tablas nativas generadas automÃ¡ticamente
+// EXPORTACIÓN A EXCEL
+// Con gráficos embebidos como imágenes +
+// tablas nativas generadas automáticamente
 // ============================================
 
 const EXPORT_CFG = {
@@ -497,7 +497,7 @@ function imagenBase64(nombreChart) {
   try {
     return ch.canvas.toDataURL('image/png', 1);
   } catch (e) {
-    console.warn('No se pudo capturar el grÃ¡fico', nombreChart, e);
+    console.warn('No se pudo capturar el gráfico', nombreChart, e);
     return null;
   }
 }
@@ -557,11 +557,11 @@ async function exportarAExcel() {
   const textoOriginal = btn ? btn.innerHTML : '';
   if (btn) {
     btn.disabled = true;
-    btn.innerHTML = 'â³ Generando Excel con grÃ¡ficos...';
+    btn.innerHTML = '⏳ Generando Excel con gráficos...';
   }
   try {
     if (typeof ExcelJS === 'undefined') {
-      throw new Error('LibrerÃ­a ExcelJS no disponible (revisÃ¡ tu conexiÃ³n a internet).');
+      throw new Error('Librería ExcelJS no disponible (revisá tu conexión a internet).');
     }
     wb_actual = new ExcelJS.Workbook();
     wb_actual.creator = 'Marzialetty Analitic';
@@ -586,7 +586,7 @@ async function exportarAExcel() {
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
   } catch (error) {
-    console.error('âŒ Error al exportar:', error);
+    console.error('❌ Error al exportar:', error);
     exportarAExcelBasico(error.message);
   } finally {
     wb_actual = null;
@@ -617,7 +617,7 @@ function hojaResumen(wb, m) {
   ws.getCell('A' + f++).value = 'Generado: ' + new Date().toLocaleString('es-AR');
   ws.getCell('A' + f++).value = 'Modo: ' + (m.modo === 'real' ? 'Datos cargados por el usuario' : 'Datos de ejemplo');
   const fa = m.filtrosAplicados;
-  ws.getCell('A' + f++).value = 'Filtros: PerÃ­odo=' + fa.mes + ' | DepÃ³sito=' + fa.deposito + ' | MÃ©trica=' + fa.metrica;
+  ws.getCell('A' + f++).value = 'Filtros: Período=' + fa.mes + ' | Depósito=' + fa.deposito + ' | Métrica=' + fa.metrica;
   f++;
 
   f = tituloSeccion(ws, f, 'Indicadores Clave (KPIs)');
@@ -645,7 +645,7 @@ function hojaResumen(wb, m) {
   if (m.alertas && m.alertas.length) {
     f = tituloSeccion(ws, f, 'Observaciones');
     m.alertas.forEach(a => {
-      ws.getCell('A' + f++).value = 'â€¢ ' + a;
+      ws.getCell('A' + f++).value = '• ' + a;
     });
   }
 }
@@ -664,7 +664,7 @@ function hojaReporteEjecutivo(wb) {
   ws.getRow(1).height = 28;
 
   let f = 3;
-  ws.getCell('A' + f++).value = 'PerÃ­odo: ' + r.tituloPeriodo;
+  ws.getCell('A' + f++).value = 'Período: ' + r.tituloPeriodo;
   ws.getCell('A' + f++).value = 'Sucursal: ' + (r.sucursalFiltro === 'todas' ? 'Ambas sucursales' : r.sucursalFiltro);
   f++;
 
@@ -673,7 +673,7 @@ function hojaReporteEjecutivo(wb) {
   f = agregarTabla(ws, 'TReporteKPIs', f, ['Indicador', 'Valor'], [
     ['Litros Vendidos', redondear(k.litrosVendidos)],
     ['Ventas Totales ($)', redondear(k.ventasTotales)],
-    ['VariaciÃ³n vs ' + (k.variacion.anioPrevio || 'aÃ±o anterior') + ' (%)',
+    ['Variación vs ' + (k.variacion.anioPrevio || 'año anterior') + ' (%)',
       k.variacion.disponible ? Number(k.variacion.pct.toFixed(2)) : 'Sin datos previos'],
     ['Stock Final (Lts)', redondear(k.stockFinalLitros)],
     ['Compras Realizadas ($)', k.comprasPesos != null ? redondear(k.comprasPesos) : 'Sin costos'],
@@ -681,7 +681,7 @@ function hojaReporteEjecutivo(wb) {
   ], { 2: FMT_DECIMAL });
   f++;
 
-  f = tituloSeccion(ws, f, 'ðŸ›¢ï¸ Ventas en Litros por Sucursal');
+  f = tituloSeccion(ws, f, '🛢️ Ventas en Litros por Sucursal');
   f = agregarImagen(ws, 'ventasLitrosSuc', f);
   const vls = r.charts.ventasLitrosSucursal;
   if (vls.labels.length) {
@@ -691,7 +691,7 @@ function hojaReporteEjecutivo(wb) {
   }
   f++;
 
-  f = tituloSeccion(ws, f, 'âš–ï¸ Comparativo de Litros Interanual');
+  f = tituloSeccion(ws, f, '⚖️ Comparativo de Litros Interanual');
   f = agregarImagen(ws, 'comparativoLitros', f);
   const cl = r.charts.comparativoLitros;
   if (cl.disponible) {
@@ -701,14 +701,14 @@ function hojaReporteEjecutivo(wb) {
   }
   f++;
 
-  f = tituloSeccion(ws, f, 'ðŸšš Litros Comprados por Mes');
+  f = tituloSeccion(ws, f, '🚚 Litros Comprados por Mes');
   f = agregarImagen(ws, 'comprasLitros', f);
   f = agregarTabla(ws, 'TComprasLitros', f, ['Mes', 'Litros'],
     r.charts.comprasLitros.labels.map((l, i) => [l, r.charts.comprasLitros.datos[i]]),
     { 2: FMT_ENTERO });
   f++;
 
-  f = tituloSeccion(ws, f, 'ðŸ”„ Flujo de Stock Acumulado (Lts)');
+  f = tituloSeccion(ws, f, '🔄 Flujo de Stock Acumulado (Lts)');
   f = agregarImagen(ws, 'flujoStock', f);
   f = agregarTabla(ws, 'TFlujoStock', f, ['Mes', 'Acumulado (Lts)'],
     r.charts.flujoStock.labels.map((l, i) => [l, r.charts.flujoStock.datos[i]]),
@@ -720,14 +720,14 @@ function hojaVentas(wb, m) {
   configurarAnchoColumnas(ws);
   let f = 1;
 
-  f = tituloSeccion(ws, f, 'ðŸ“ˆ EvoluciÃ³n Mensual de Ventas');
+  f = tituloSeccion(ws, f, '📈 Evolución Mensual de Ventas');
   f = agregarImagen(ws, 'evolucion', f);
-  f = agregarTabla(ws, 'TEvolucion', f, ['PerÃ­odo', 'Ventas ($)'],
+  f = agregarTabla(ws, 'TEvolucion', f, ['Período', 'Ventas ($)'],
     m.charts.evolucion.labels.map((l, i) => [l, m.charts.evolucion.datos[i]]),
     { 2: FMT_DINERO });
 
   if (m.charts.comparativoAnual.disponible) {
-    f = tituloSeccion(ws, f, 'ðŸ“Š Comparativo Anual de Ventas');
+    f = tituloSeccion(ws, f, '📊 Comparativo Anual de Ventas');
     f = agregarImagen(ws, 'comparativo', f);
     const colsComp = ['Mes'].concat(m.charts.comparativoAnual.datasets.map(d => d.label));
     const filasComp = m.charts.comparativoAnual.labels.map((mes, i) =>
@@ -737,10 +737,10 @@ function hojaVentas(wb, m) {
     f = agregarTabla(ws, 'TComparativo', f, colsComp, filasComp, fmtsComp);
   }
 
-  f = tituloSeccion(ws, f, 'ðŸŽ¯ Ventas por ClasificaciÃ³n');
+  f = tituloSeccion(ws, f, '🎯 Ventas por Clasificación');
   f = agregarImagen(ws, 'clasificacion', f);
   const totalClas = m.charts.porClasificacion.datos.reduce((a, b) => a + b, 0) || 1;
-  f = agregarTabla(ws, 'TClasificacion', f, ['ClasificaciÃ³n', 'FacturaciÃ³n ($)', '% del Total'],
+  f = agregarTabla(ws, 'TClasificacion', f, ['Clasificación', 'Facturación ($)', '% del Total'],
     m.charts.porClasificacion.labels.map((l, i) => [
       l, m.charts.porClasificacion.datos[i],
       Number(((m.charts.porClasificacion.datos[i] / totalClas) * 100).toFixed(1))
@@ -753,18 +753,18 @@ function hojaStockCompras(wb, m) {
   configurarAnchoColumnas(ws);
   let f = 1;
 
-  f = tituloSeccion(ws, f, 'ðŸ“ˆ Entradas vs Salidas Mensual');
+  f = tituloSeccion(ws, f, '📈 Entradas vs Salidas Mensual');
   f = agregarImagen(ws, 'entradasSalidas', f);
-  f = agregarTabla(ws, 'TMovimiento', f, ['PerÃ­odo', 'Entradas (u.)', 'Salidas (u.)'],
+  f = agregarTabla(ws, 'TMovimiento', f, ['Período', 'Entradas (u.)', 'Salidas (u.)'],
     m.charts.entradasSalidas.labels.map((l, i) => [
       l, m.charts.entradasSalidas.entradas[i], m.charts.entradasSalidas.salidas[i]
     ]),
     { 2: FMT_ENTERO, 3: FMT_ENTERO });
 
-  f = tituloSeccion(ws, f, 'ðŸ¬ Stock Valorizado por DepÃ³sito');
+  f = tituloSeccion(ws, f, '🏬 Stock Valorizado por Depósito');
   f = agregarImagen(ws, 'sucursales', f);
   const totDep = m.charts.distribucionDepositos.datos.reduce((a, b) => a + b, 0) || 1;
-  f = agregarTabla(ws, 'TStockDepo', f, ['DepÃ³sito', 'Valorizado ($)', '% del Total'],
+  f = agregarTabla(ws, 'TStockDepo', f, ['Depósito', 'Valorizado ($)', '% del Total'],
     m.charts.distribucionDepositos.labels.map((l, i) => [
       l, m.charts.distribucionDepositos.datos[i],
       Number(((m.charts.distribucionDepositos.datos[i] / totDep) * 100).toFixed(1))
@@ -777,26 +777,26 @@ function hojaProductos(wb, m) {
   configurarAnchoColumnas(ws);
   let f = 1;
 
-  f = tituloSeccion(ws, f, 'ðŸ† Top 5 Productos (' + metricaEtiqueta(m.charts.topProductos.metrica) + ')');
+  f = tituloSeccion(ws, f, '🏆 Top 5 Productos (' + metricaEtiqueta(m.charts.topProductos.metrica) + ')');
   f = agregarImagen(ws, 'topProductos', f);
   f = agregarTabla(ws, 'TTopProductos', f, ['Producto', 'Valor'],
     m.charts.topProductos.labels.map((l, i) => [l, m.charts.topProductos.datos[i]]),
     { 2: m.charts.topProductos.metrica === 'facturacion' ? FMT_DINERO : FMT_DECIMAL });
 
-  f = tituloSeccion(ws, f, 'ðŸ’Ž Top 5 Productos por Margen');
+  f = tituloSeccion(ws, f, '💎 Top 5 Productos por Margen');
   f = agregarImagen(ws, 'topMargen', f);
   f = agregarTabla(ws, 'TTopMargen', f, ['Producto', 'Margen ($)'],
     m.charts.margenProductos.labels.map((l, i) => [l, m.charts.margenProductos.datos[i]]),
     { 2: FMT_DINERO });
 
-  f = tituloSeccion(ws, f, 'ðŸ“‹ Detalle Completo por Producto');
+  f = tituloSeccion(ws, f, '📋 Detalle Completo por Producto');
   const detalleFilas = m.tabla.map(t => [
     t.producto, t.clasificacion, t.litros, t.unidades,
     t.facturacion, Number(t.porcentaje.toFixed(2)),
     t.margenPct != null ? Number(t.margenPct.toFixed(2)) : ''
   ]);
   f = agregarTabla(ws, 'TDetalle', f,
-    ['Producto', 'ClasificaciÃ³n', 'Litros', 'Unidades', 'FacturaciÃ³n', '% del Total', 'Margen %'],
+    ['Producto', 'Clasificación', 'Litros', 'Unidades', 'Facturación', '% del Total', 'Margen %'],
     detalleFilas,
     { 3: FMT_DECIMAL, 4: FMT_ENTERO, 5: FMT_DINERO, 6: FMT_PORCENTAJE, 7: FMT_PORCENTAJE });
 
@@ -805,7 +805,7 @@ function hojaProductos(wb, m) {
   if (r) {
     const tl = r.charts.topProductosLitros;
     if (tl.labels.length) {
-      f = tituloSeccion(ws, f, 'ðŸ† Top Productos en Litros por Sucursal');
+      f = tituloSeccion(ws, f, '🏆 Top Productos en Litros por Sucursal');
       f = agregarImagen(ws, 'topLitrosSuc', f);
       const colsT = ['Producto'].concat(tl.datasets.map(d => d.label));
       const filasT = tl.labels.map((l, i) => colsT.map((_, ci) => ci === 0 ? l : tl.datasets[ci - 1].datos[i - 1]));
@@ -813,26 +813,26 @@ function hojaProductos(wb, m) {
     }
     const td = r.charts.topProductosDolares;
     if (td.labels.length) {
-      f = tituloSeccion(ws, f, 'ðŸ’µ Top Productos en $ (entre sucursales)');
+      f = tituloSeccion(ws, f, '💵 Top Productos en $ (entre sucursales)');
       f = agregarImagen(ws, 'topDolares', f);
-      f = agregarTabla(ws, 'TTopDolares', f, ['Producto', 'FacturaciÃ³n ($)'],
+      f = agregarTabla(ws, 'TTopDolares', f, ['Producto', 'Facturación ($)'],
         td.labels.map((l, i) => [l, td.datos[i]]), { 2: FMT_DINERO });
     }
   }
 }
 
 function metricaEtiqueta(metrica) {
-  return { facturacion: 'FacturaciÃ³n ($)', litros: 'Litros vendidos', unidades: 'Unidades' }[metrica] || metrica;
+  return { facturacion: 'Facturación ($)', litros: 'Litros vendidos', unidades: 'Unidades' }[metrica] || metrica;
 }
 
 function redondear(n) {
   return Math.round(n * 100) / 100;
 }
 
-// Respaldo: exportaciÃ³n solo de tablas con SheetJS (si ExcelJS falla)
+// Respaldo: exportación solo de tablas con SheetJS (si ExcelJS falla)
 function exportarAExcelBasico(motivo) {
   try {
-    console.warn('Usando exportaciÃ³n bÃ¡sica (sin grÃ¡ficos). Motivo:', motivo || 'no especificado');
+    console.warn('Usando exportación básica (sin gráficos). Motivo:', motivo || 'no especificado');
     const m = DashboardState.modelo;
     if (!m) return;
     const wb = XLSX.utils.book_new();
@@ -873,7 +873,7 @@ function exportarAExcelBasico(motivo) {
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(topData), 'Top Productos');
 
     const detData = [
-      ['Producto', 'ClasificaciÃ³n', 'Litros', 'Unidades', 'FacturaciÃ³n', '% del Total', 'Margen %'],
+      ['Producto', 'Clasificación', 'Litros', 'Unidades', 'Facturación', '% del Total', 'Margen %'],
       ...m.tabla.map(t => [
         t.producto, t.clasificacion, t.litros, t.unidades,
         t.facturacion, Number(t.porcentaje.toFixed(2)),
@@ -888,15 +888,15 @@ function exportarAExcelBasico(motivo) {
 
     const fileName = `Dashboard_Marzialetty_${new Date().toISOString().split('T')[0]}.xlsx`;
     XLSX.writeFile(wb, fileName);
-    alert('âš ï¸ Se exportaron las tablas sin grÃ¡ficos (motivo: ' + (motivo || 'desconocido') + ').');
+    alert('⚠️ Se exportaron las tablas sin gráficos (motivo: ' + (motivo || 'desconocido') + ').');
   } catch (error) {
-    console.error('âŒ Error al exportar:', error);
-    alert('âŒ Error al exportar: ' + error.message);
+    console.error('❌ Error al exportar:', error);
+    alert('❌ Error al exportar: ' + error.message);
   }
 }
 
 // ============================================
-// GRÃFICOS
+// GRÁFICOS
 // ============================================
 
 const TOOLTIP_BASE = {
@@ -929,7 +929,7 @@ function renderizarTodosLosGraficos() {
 }
 
 // ============================================
-// B6: ANÃLISIS DE CLIENTES
+// B6: ANÁLISIS DE CLIENTES
 // ============================================
 
 function renderizarTopClientes() {
@@ -938,7 +938,7 @@ function renderizarTopClientes() {
   const cl = DashboardState.reporte.clientes;
 
   if (!cl || !cl.disponible || !cl.top.length) {
-    vaciarCanvas('chartTopClientes', 'Los clientes se muestran cuando el archivo de ventas incluye la columna "RazÃ³n Social".');
+    vaciarCanvas('chartTopClientes', 'Los clientes se muestran cuando el archivo de ventas incluye la columna "Razón Social".');
     return;
   }
   vaciarCanvas('chartTopClientes', null);
@@ -951,7 +951,7 @@ function renderizarTopClientes() {
     data: {
       labels: top.map(c => truncarTxt(c.nombre, 22)),
       datasets: [{
-        label: 'FacturaciÃ³n ($)',
+        label: 'Facturación ($)',
         data: top.map(c => c.total),
         backgroundColor: 'rgba(9, 132, 227, 0.8)',
         borderColor: '#0984e3',
@@ -981,12 +981,12 @@ function renderizarTopClientes() {
     }
   });
 
-  setTexto('subClientesTop', cl.ultimoMes ? 'Del perÃ­odo Â· Ãºltimo mes: ' + cl.ultimoMes : 'Del perÃ­odo filtrado');
+  setTexto('subClientesTop', cl.ultimoMes ? 'Del período · último mes: ' + cl.ultimoMes : 'Del período filtrado');
 }
 
 function truncarTxt(s, n) {
   s = String(s || '');
-  return s.length > n ? s.slice(0, n - 1) + 'â€¦' : s;
+  return s.length > n ? s.slice(0, n - 1) + '…' : s;
 }
 
 function renderizarPanelClientes() {
@@ -1005,22 +1005,22 @@ function renderizarPanelClientes() {
     `<span class="cliente-chip total">${cl.totalClientes} clientes</span>` +
     `<span class="cliente-chip activos">${cl.activosUltimoMes} activos en ${truncarTxt(cl.ultimoMes || '', 12)}</span>` +
     (cl.nuevos > 0 ? `<span class="cliente-chip nuevos">+${cl.nuevos} nuevos</span>` : '') +
-    (cl.concentracionPct > 40 ? `<span class="cliente-chip riesgo">âš  ConcentraciÃ³n ${cl.concentracionPct}%</span>` : '');
+    (cl.concentracionPct > 40 ? `<span class="cliente-chip riesgo">⚠ Concentración ${cl.concentracionPct}%</span>` : '');
 
   if (cl.perdidos.length) {
     lista.innerHTML =
-      '<h5>âš  Dejaron de comprar en ' + escapar(cl.ultimoMes || '') + '</h5><ul>' +
+      '<h5>⚠ Dejaron de comprar en ' + escapar(cl.ultimoMes || '') + '</h5><ul>' +
       cl.perdidos.slice(0, 6).map(p =>
-        `<li><strong>${escapar(truncarTxt(p.nombre, 26))}</strong> â€” $${p.total.toLocaleString('es-AR')}` +
-        (p.diasSinCompra != null ? ` (${p.diasSinCompra} dÃ­as)` : '') + '</li>').join('') +
-      '</ul>' + (cl.perdidos.length > 6 ? `<span class="clientes-mas">y ${cl.perdidos.length - 6} mÃ¡sâ€¦</span>` : '');
+        `<li><strong>${escapar(truncarTxt(p.nombre, 26))}</strong> — $${p.total.toLocaleString('es-AR')}` +
+        (p.diasSinCompra != null ? ` (${p.diasSinCompra} días)` : '') + '</li>').join('') +
+      '</ul>' + (cl.perdidos.length > 6 ? `<span class="clientes-mas">y ${cl.perdidos.length - 6} más…</span>` : '');
   } else {
-    lista.innerHTML = '<p class="sin-perdidos">âœ“ Sin clientes perdidos en el Ãºltimo mes.</p>';
+    lista.innerHTML = '<p class="sin-perdidos">✓ Sin clientes perdidos en el último mes.</p>';
   }
 }
 
 // ============================================
-// B7: COMPARADOR DE PERÃODOS LIBRE
+// B7: COMPARADOR DE PERÍODOS LIBRE
 // ============================================
 
 function setupComparador() {
@@ -1041,7 +1041,7 @@ function poblarComparador() {
   selA.innerHTML = opciones;
   selB.innerHTML = opciones;
 
-  // Por defecto: los dos Ãºltimos meses con ventas
+  // Por defecto: los dos últimos meses con ventas
   if (mesesVenta.length >= 2) {
     selA.value = mesesVenta[mesesVenta.length - 2];
     selB.value = mesesVenta[mesesVenta.length - 1];
@@ -1058,14 +1058,14 @@ function compararAhora() {
 
   const comp = DataManager.calcularComparacion(selA.value, selB.value);
   if (!comp.disponible) {
-    cont.innerHTML = '<p class="comparador-vacio">No hay ventas cargadas para esos perÃ­odos.</p>';
+    cont.innerHTML = '<p class="comparador-vacio">No hay ventas cargadas para esos períodos.</p>';
     return;
   }
 
   function filaKPI(etiqueta, k, fmt) {
     const pct = k.pct;
     const deltaTxt = pct == null ? '' :
-      `<span class="comp-delta ${pct >= 0 ? 'positivo' : 'negativo'}">${pct >= 0 ? 'â–² +' : 'â–¼ '}${pct.toFixed(1)}%</span>`;
+      `<span class="comp-delta ${pct >= 0 ? 'positivo' : 'negativo'}">${pct >= 0 ? '▲ +' : '▼ '}${pct.toFixed(1)}%</span>`;
     return `<div class="comp-fila">
       <span class="comp-etiqueta">${etiqueta}</span>
       <span class="comp-valor">${fmt(k.a)}</span>
@@ -1083,7 +1083,7 @@ function compararAhora() {
       <div class="comp-fila comp-head">
         <span></span><span>${escapar(comp.etiquetaA)}</span><span>${escapar(comp.etiquetaB)}</span><span>Diferencia</span>
       </div>
-      ${filaKPI('FacturaciÃ³n', comp.kpis.ventas, pesos)}
+      ${filaKPI('Facturación', comp.kpis.ventas, pesos)}
       ${filaKPI('Litros', comp.kpis.litros, lts)}
       ${filaKPI('Unidades', comp.kpis.unidades, ent)}
       ${filaKPI('Comprobantes', comp.kpis.comprobantes, ent)}
@@ -1096,22 +1096,22 @@ function compararAhora() {
       <ul>${items.map(p => {
         const pct = p.deltaPct != null
           ? ` <em>(${p.deltaPct >= 0 ? '+' : ''}${p.deltaPct.toFixed(0)}%)</em>`
-          : (p.mesB === 0 ? ' <em>(nuevo)</em>' : (p.mesA === 0 ? ' <em>(dejÃ³ de venderse)</em>' : ''));
+          : (p.mesB === 0 ? ' <em>(nuevo)</em>' : (p.mesA === 0 ? ' <em>(dejó de venderse)</em>' : ''));
         return `<li>${escapar(p.descripcion)} <strong>${p.delta$ >= 0 ? '+' : '-'}$${Math.abs(p.delta$).toLocaleString('es-AR')}</strong>${pct}</li>`;
       }).join('')}</ul>
     </div>`;
   }
 
   html += '<div class="comp-grilla-prod">' +
-    listaProd('â–² MÃ¡s vendido en ' + comp.etiquetaA, comp.productos.crecieron, 'subida') +
-    listaProd('â–¼ Menos vendido que en ' + comp.etiquetaB, comp.productos.cayeron, 'bajada') +
+    listaProd('▲ Más vendido en ' + comp.etiquetaA, comp.productos.crecieron, 'subida') +
+    listaProd('▼ Menos vendido que en ' + comp.etiquetaB, comp.productos.cayeron, 'bajada') +
     '</div>';
 
   cont.innerHTML = html;
 }
 
 // ============================================
-// GRÃFICOS DEL REPORTE EJECUTIVO
+// GRÁFICOS DEL REPORTE EJECUTIVO
 // ============================================
 
 const PALETA_SUCURSALES = ['#f1c40f', '#0984e3', '#00b894', '#d63031', TEMA_MUTED()];
@@ -1145,7 +1145,7 @@ function renderizarVentasLitrosSuc() {
   const d = DashboardState.reporte.charts.ventasLitrosSucursal;
 
   if (!d.labels.length || !d.datasets.length) {
-    vaciarCanvas('chartVentasLitrosSuc', 'CargÃ¡ el archivo de Ventas (con sucursal) para ver este grÃ¡fico.');
+    vaciarCanvas('chartVentasLitrosSuc', 'Cargá el archivo de Ventas (con sucursal) para ver este gráfico.');
     return;
   }
   vaciarCanvas('chartVentasLitrosSuc', null);
@@ -1174,7 +1174,7 @@ function renderizarComparativoLitros() {
 
   if (!d.disponible) {
     vaciarCanvas('chartComparativoLitros',
-      `El comparativo interanual se activa cuando los datos incluyen tambiÃ©n ${d.anioPrevio}.`);
+      `El comparativo interanual se activa cuando los datos incluyen también ${d.anioPrevio}.`);
     return;
   }
   vaciarCanvas('chartComparativoLitros', null);
@@ -1202,7 +1202,7 @@ function renderizarComprasLitros() {
   const d = DashboardState.reporte.charts.comprasLitros;
 
   if (!d.labels.length) {
-    vaciarCanvas('chartComprasLitros', 'CargÃ¡ Movimientos de Stock para ver las compras del perÃ­odo.');
+    vaciarCanvas('chartComprasLitros', 'Cargá Movimientos de Stock para ver las compras del período.');
     return;
   }
   vaciarCanvas('chartComprasLitros', null);
@@ -1230,7 +1230,7 @@ function renderizarFlujoStock() {
   const d = DashboardState.reporte.charts.flujoStock;
 
   if (!d.labels.length) {
-    vaciarCanvas('chartFlujoStock', 'CargÃ¡ Movimientos de Stock para ver el flujo acumulado.');
+    vaciarCanvas('chartFlujoStock', 'Cargá Movimientos de Stock para ver el flujo acumulado.');
     return;
   }
   vaciarCanvas('chartFlujoStock', null);
@@ -1281,7 +1281,7 @@ function renderizarTopLitrosSuc() {
   const d = DashboardState.reporte.charts.topProductosLitros;
 
   if (!d.labels.length) {
-    vaciarCanvas('chartTopLitrosSuc', 'CargÃ¡ Ventas para ver el ranking de productos en litros.');
+    vaciarCanvas('chartTopLitrosSuc', 'Cargá Ventas para ver el ranking de productos en litros.');
     return;
   }
   vaciarCanvas('chartTopLitrosSuc', null);
@@ -1329,7 +1329,7 @@ function renderizarTopDolares() {
   const d = DashboardState.reporte.charts.topProductosDolares;
 
   if (!d.labels.length) {
-    vaciarCanvas('chartTopDolares', 'CargÃ¡ Ventas para ver el ranking de productos en pesos.');
+    vaciarCanvas('chartTopDolares', 'Cargá Ventas para ver el ranking de productos en pesos.');
     return;
   }
   vaciarCanvas('chartTopDolares', null);
@@ -1339,7 +1339,7 @@ function renderizarTopDolares() {
     data: {
       labels: d.labels,
       datasets: [{
-        label: 'FacturaciÃ³n ($)',
+        label: 'Facturación ($)',
         data: d.datos,
         backgroundColor: 'rgba(241, 196, 15, 0.85)',
         borderColor: '#f1c40f',
@@ -1395,7 +1395,7 @@ function renderizarEntradasSalidas() {
   const d = DashboardState.modelo.charts.entradasSalidas;
 
   if (!d.labels.length) {
-    vaciarCanvas('chartEntradasSalidas', 'CargÃ¡ el archivo de Movimientos de Stock para ver este grÃ¡fico.');
+    vaciarCanvas('chartEntradasSalidas', 'Cargá el archivo de Movimientos de Stock para ver este gráfico.');
     return;
   }
   vaciarCanvas('chartEntradasSalidas', null);
@@ -1452,7 +1452,7 @@ function renderizarDistribucionDepositos() {
   const d = DashboardState.modelo.charts.distribucionDepositos;
 
   if (!d.labels.length) {
-    vaciarCanvas('chartSucursales', 'CargÃ¡ Movimientos de Stock y Precios de Costos para valorizar el stock.');
+    vaciarCanvas('chartSucursales', 'Cargá Movimientos de Stock y Precios de Costos para valorizar el stock.');
     return;
   }
   vaciarCanvas('chartSucursales', null);
@@ -1496,13 +1496,13 @@ function renderizarTopProductos() {
   const d = DashboardState.modelo.charts.topProductos;
 
   if (!d.labels.length) {
-    vaciarCanvas('chartTopProductos', 'CargÃ¡ el archivo de Ventas para ver este grÃ¡fico.');
+    vaciarCanvas('chartTopProductos', 'Cargá el archivo de Ventas para ver este gráfico.');
     return;
   }
   vaciarCanvas('chartTopProductos', null);
 
   const etiquetaMetrica = d.metrica === 'litros' ? 'Litros'
-    : d.metrica === 'unidades' ? 'Unidades' : 'FacturaciÃ³n ($)';
+    : d.metrica === 'unidades' ? 'Unidades' : 'Facturación ($)';
 
   DashboardState.charts.topProductos = new Chart(canvas.getContext('2d'), {
     type: 'bar',
@@ -1551,7 +1551,7 @@ function renderizarTopMargen() {
   const d = DashboardState.modelo.charts.margenProductos;
 
   if (!d.labels.length) {
-    vaciarCanvas('chartTopMargen', 'CargÃ¡ Ventas y Precios de Costos para calcular mÃ¡rgenes.');
+    vaciarCanvas('chartTopMargen', 'Cargá Ventas y Precios de Costos para calcular márgenes.');
     return;
   }
   vaciarCanvas('chartTopMargen', null);
@@ -1598,7 +1598,7 @@ function renderizarComparativo() {
   const comp = DashboardState.modelo.charts.comparativoAnual;
 
   if (!comp.disponible) {
-    vaciarCanvas('chartComparativo', 'El comparativo anual se habilitarÃ¡ cuando los datos incluyan mÃ¡s de un aÃ±o.');
+    vaciarCanvas('chartComparativo', 'El comparativo anual se habilitará cuando los datos incluyan más de un año.');
     return;
   }
   vaciarCanvas('chartComparativo', null);
@@ -1645,7 +1645,7 @@ function renderizarEvolucion() {
   const d = DashboardState.modelo.charts.evolucion;
 
   if (!d.labels.length) {
-    vaciarCanvas('chartEvolucion', 'CargÃ¡ el archivo de Ventas para ver este grÃ¡fico.');
+    vaciarCanvas('chartEvolucion', 'Cargá el archivo de Ventas para ver este gráfico.');
     return;
   }
   vaciarCanvas('chartEvolucion', null);
@@ -1696,7 +1696,7 @@ function renderizarClasificacion() {
   const d = DashboardState.modelo.charts.porClasificacion;
 
   if (!d.labels.length) {
-    vaciarCanvas('chartClasificacion', 'CargÃ¡ el archivo de Ventas para ver este grÃ¡fico.');
+    vaciarCanvas('chartClasificacion', 'Cargá el archivo de Ventas para ver este gráfico.');
     return;
   }
   vaciarCanvas('chartClasificacion', null);
@@ -1751,11 +1751,11 @@ function actualizarFooter() {
     const mesesTxt = m.meses.length
       ? m.meses.map(x => x.label).join(', ')
       : 'sin datos';
-    el.textContent = `ðŸ“… PerÃ­odo analizado: ${mesesTxt}`;
+    el.textContent = `📅 Período analizado: ${mesesTxt}`;
   }
   const upd = document.getElementById('footerActualizacion');
   if (upd) {
-    upd.textContent = `ðŸ”„ Ãšltima actualizaciÃ³n: ${new Date().toLocaleString('es-AR')} | Generado por Marzialetty Analitic v2.2`;
+    upd.textContent = `🔄 Última actualización: ${new Date().toLocaleString('es-AR')} | Generado por Marzialetty Analitic v2.2`;
   }
 }
 
@@ -1775,4 +1775,4 @@ function debounce(func, wait) {
   };
 }
 
-console.log('âœ… dashboard.js cargado correctamente');
+console.log('✅ dashboard.js cargado correctamente');

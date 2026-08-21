@@ -1,17 +1,17 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <script>document.documentElement.dataset.theme=(function(){try{return localStorage.getItem("ma_tema")}catch(e){return null}})()||(window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");</script>
   <meta name="description" content="Dashboard de Ventas, Compras y Stock con carga de archivos propia">
-  <meta property="og:title" content="Dashboard Integral Â· Marzialetty Analitic">
-  <meta property="og:description" content="Ventas + Compras + Stock en un solo tablero: KPIs, comparativos y exportaciÃ³n a Excel con grÃ¡ficos incluidos.">
+  <meta property="og:title" content="Dashboard Integral · Marzialetty Analitic">
+  <meta property="og:description" content="Ventas + Compras + Stock en un solo tablero: KPIs, comparativos y exportación a Excel con gráficos incluidos.">
   <meta property="og:type" content="website">
-  <title>Dashboard AnalÃ­tico - Marzialetty Analitic</title>
-  <!-- Orden clave: primero el CSS global del sitio y ÃšLTIMO el del mÃ³dulo,
-       asÃ­ los estilos propios del dashboard (.hero-title blanco, .section-title
-       de tarjeta, etc.) prevalecen sobre los genÃ©ricos del portal -->
+  <title>Dashboard Analítico - Marzialetty Analitic</title>
+  <!-- Orden clave: primero el CSS global del sitio y ÚLTIMO el del módulo,
+       así los estilos propios del dashboard (.hero-title blanco, .section-title
+       de tarjeta, etc.) prevalecen sobre los genéricos del portal -->
   <link rel="stylesheet" href="../styles.css">
   <link rel="stylesheet" href="dashboard.css">
   <link rel="icon" type="image/svg+xml" href="../favicon.svg">
@@ -37,7 +37,7 @@
         <span class="logo-text">Marzialetty<span class="highlight">Analitic</span></span>
       </a>
       
-      <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="MenÃº">
+      <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Menú">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <line x1="3" y1="12" x2="21" y2="12"></line>
           <line x1="3" y1="6" x2="21" y2="6"></line>
@@ -67,8 +67,8 @@
       </div>
       <div class="reporte-titulos">
         <h1 class="reporte-titulo">REPORTE DE VENTAS, COMPRAS Y STOCK</h1>
-        <p class="reporte-periodo" id="reportePeriodo">CARGÃ TUS ARCHIVOS PARA VER EL PERÃODO</p>
-        <p class="reporte-subtitulo">AnÃ¡lisis de desempeÃ±o por sucursal</p>
+        <p class="reporte-periodo" id="reportePeriodo">CARGÁ TUS ARCHIVOS PARA VER EL PERÍODO</p>
+        <p class="reporte-subtitulo">Análisis de desempeño por sucursal</p>
       </div>
       <div class="hero-actions">
         <button class="btn btn-primary" id="btnExportar">
@@ -100,48 +100,48 @@
     <!-- CARGA DE DATOS -->
     <div class="card upload-card" id="uploadCard">
       <div class="section-title">
-        <span class="icon">ðŸ“</span>
+        <span class="icon">📁</span>
         Carga de Datos
       </div>
       <p class="upload-hint">
-        ArrastrÃ¡ tus archivos de Tango (.xlsx, .xls o .csv) a las zonas correspondientes o hacÃ© clic en ellas.
-        El tipo de archivo se detecta automÃ¡ticamente por sus columnas.
+        Arrastrá tus archivos de Tango (.xlsx, .xls o .csv) a las zonas correspondientes o hacé clic en ellas.
+        El tipo de archivo se detecta automáticamente por sus columnas.
       </p>
       <div class="upload-grid">
         <div class="drop-zone-wrap">
           <div class="drop-zone" data-tipo="ventas" role="button" tabindex="0">
-            <div class="drop-icon">ðŸ§¾</div>
+            <div class="drop-icon">🧾</div>
             <div class="drop-title">Ventas</div>
-            <div class="drop-status">ArrastrÃ¡ el archivo o hacÃ© clic</div>
+            <div class="drop-status">Arrastrá el archivo o hacé clic</div>
           </div>
           <select class="sucursal-select" id="sucursalVentas" title="Sucursal de este archivo"></select>
         </div>
         <div class="drop-zone-wrap">
           <div class="drop-zone" data-tipo="movimientos" role="button" tabindex="0">
-            <div class="drop-icon">ðŸ“¦</div>
+            <div class="drop-icon">📦</div>
             <div class="drop-title">Movimientos de Stock</div>
-            <div class="drop-status">ArrastrÃ¡ el archivo o hacÃ© clic</div>
+            <div class="drop-status">Arrastrá el archivo o hacé clic</div>
           </div>
-          <select class="sucursal-select" id="sucursalMovimientos" title="Opcional: etiqueta general si no usÃ¡s depÃ³sitos"></select>
+          <select class="sucursal-select" id="sucursalMovimientos" title="Opcional: etiqueta general si no usás depósitos"></select>
         </div>
         <div class="drop-zone-wrap">
           <div class="drop-zone" data-tipo="costos" role="button" tabindex="0">
-            <div class="drop-icon">ðŸ·ï¸</div>
+            <div class="drop-icon">🏷️</div>
             <div class="drop-title">Precios de Costos</div>
-            <div class="drop-status">ArrastrÃ¡ el archivo o hacÃ© clic</div>
+            <div class="drop-status">Arrastrá el archivo o hacé clic</div>
           </div>
         </div>
       </div>
       <input type="file" id="inputArchivoOculto" accept=".xlsx,.xls,.csv,.txt" multiple hidden>
       <div class="upload-footer">
-        <span id="modoDatos" class="modo-badge demo">â— Datos de ejemplo</span>
+        <span id="modoDatos" class="modo-badge demo">● Datos de ejemplo</span>
         <span id="hintArchivos" class="upload-hint-inline"></span>
-        <button id="btnRestablecerDemo" class="btn btn-secondary btn-sm">â†º Restablecer datos de ejemplo</button>
+        <button id="btnRestablecerDemo" class="btn btn-secondary btn-sm">↺ Restablecer datos de ejemplo</button>
       </div>
     </div>
 
     <div id="bannerDemo" class="alerta alerta-info">
-      â„¹ï¸ EstÃ¡s viendo <strong>datos de ejemplo</strong>. CargÃ¡ tus archivos arriba para que todos los KPIs y grÃ¡ficos se calculen con tus datos reales.
+      ℹ️ Estás viendo <strong>datos de ejemplo</strong>. Cargá tus archivos arriba para que todos los KPIs y gráficos se calculen con tus datos reales.
     </div>
 
     <div id="alertasDatos"></div>
@@ -149,7 +149,7 @@
     <!-- FILTROS -->
     <div class="card filters-card">
       <div class="section-title">
-        <span class="icon">ðŸ”</span>
+        <span class="icon">🔍</span>
         Filtros del Dashboard
       </div>
       <div class="filters">
@@ -160,21 +160,21 @@
           </select>
         </div>
         <div class="filter-group">
-          <label>PerÃ­odo</label>
+          <label>Período</label>
           <select id="filterPeriodo">
-            <option value="todos">Todos los perÃ­odos</option>
+            <option value="todos">Todos los períodos</option>
           </select>
         </div>
         <div class="filter-group">
-          <label>DepÃ³sito / Sucursal</label>
+          <label>Depósito / Sucursal</label>
           <select id="filterSucursal">
-            <option value="todos">Todos los depÃ³sitos</option>
+            <option value="todos">Todos los depósitos</option>
           </select>
         </div>
         <div class="filter-group">
-          <label>MÃ©trica Principal</label>
+          <label>Métrica Principal</label>
           <select id="filterMetrica">
-            <option value="facturacion">FacturaciÃ³n ($)</option>
+            <option value="facturacion">Facturación ($)</option>
             <option value="litros">Litros Vendidos</option>
             <option value="unidades">Unidades</option>
           </select>
@@ -187,22 +187,22 @@
       <div class="kpi-reporte-card">
         <div class="kpi-reporte-label">LITROS VENDIDOS</div>
         <div class="kpi-reporte-sub">Total ambas sucursales</div>
-        <div class="kpi-reporte-valor" id="krpLitros">â€”</div>
+        <div class="kpi-reporte-valor" id="krpLitros">—</div>
       </div>
       <div class="kpi-reporte-card">
         <div class="kpi-reporte-label">VENTAS TOTALES</div>
-        <div class="kpi-reporte-sub" id="krpVentasSub">FacturaciÃ³n total ambas suc.</div>
-        <div class="kpi-reporte-valor" id="krpVentas">â€”</div>
+        <div class="kpi-reporte-sub" id="krpVentasSub">Facturación total ambas suc.</div>
+        <div class="kpi-reporte-valor" id="krpVentas">—</div>
       </div>
       <div class="kpi-reporte-card">
-        <div class="kpi-reporte-label">VARIACIÃ“N VS. <span id="krpAnioPrevio"></span></div>
-        <div class="kpi-reporte-sub" id="krpVariacionSub">Litros vendidos vs aÃ±o anterior</div>
-        <div class="kpi-reporte-valor" id="krpVariacion">â€”</div>
+        <div class="kpi-reporte-label">VARIACIÓN VS. <span id="krpAnioPrevio"></span></div>
+        <div class="kpi-reporte-sub" id="krpVariacionSub">Litros vendidos vs año anterior</div>
+        <div class="kpi-reporte-valor" id="krpVariacion">—</div>
       </div>
       <div class="kpi-reporte-card">
-        <div class="kpi-reporte-label">STOCK FINAL DEL PERÃODO</div>
+        <div class="kpi-reporte-label">STOCK FINAL DEL PERÍODO</div>
         <div class="kpi-reporte-sub">Stock total en ambas sucursales</div>
-        <div class="kpi-reporte-valor" id="krpStockFinal">â€”</div>
+        <div class="kpi-reporte-valor" id="krpStockFinal">—</div>
       </div>
       <div class="kpi-reporte-card">
         <div class="kpi-reporte-label">COMPRAS REALIZADAS</div>
@@ -219,37 +219,37 @@
 
     <div class="kpi-grid" id="kpiSection">
       <div class="kpi-card">
-        <div class="kpi-icon">ðŸ’°</div>
+        <div class="kpi-icon">💰</div>
         <div class="kpi-label">Total Ventas</div>
-        <div class="kpi-value" id="kpiVentas">â€”</div>
+        <div class="kpi-value" id="kpiVentas">—</div>
         <div class="kpi-trend neutral" id="kpiTrendVentas"></div>
       </div>
       <div class="kpi-card highlight">
-        <div class="kpi-icon">ðŸ›’</div>
+        <div class="kpi-icon">🛒</div>
         <div class="kpi-label">Compras Valorizadas</div>
-        <div class="kpi-value" id="kpiCompras">â€”</div>
+        <div class="kpi-value" id="kpiCompras">—</div>
         <div class="kpi-trend neutral" id="kpiTrendCompras"></div>
       </div>
       <div class="kpi-card success">
-        <div class="kpi-icon">ðŸ“Š</div>
+        <div class="kpi-icon">📊</div>
         <div class="kpi-label">Margen Bruto</div>
-        <div class="kpi-value" id="kpiMargen">â€”</div>
+        <div class="kpi-value" id="kpiMargen">—</div>
         <div class="kpi-trend neutral" id="kpiTrendMargen"></div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-icon">ðŸ¬</div>
+        <div class="kpi-icon">🏬</div>
         <div class="kpi-label">Stock Valorizado</div>
-        <div class="kpi-value" id="kpiStock">â€”</div>
+        <div class="kpi-value" id="kpiStock">—</div>
         <div class="kpi-trend neutral" id="kpiTrendStock"></div>
       </div>
     </div>
 
-    <!-- REPORTE EJECUTIVO: LOS 6 GRÃFICOS PRINCIPALES -->
+    <!-- REPORTE EJECUTIVO: LOS 6 GRÁFICOS PRINCIPALES -->
     <div id="reporteSection">
       <div class="charts-grid">
         <div class="chart-card">
           <div class="chart-header">
-            <h3>ðŸ›¢ï¸ Ventas en Litros <span class="chart-sub">Por sucursal</span></h3>
+            <h3>🛢️ Ventas en Litros <span class="chart-sub">Por sucursal</span></h3>
           </div>
           <div class="chart-container">
             <canvas id="chartVentasLitrosSuc"></canvas>
@@ -258,7 +258,7 @@
 
         <div class="chart-card">
           <div class="chart-header">
-            <h3>âš–ï¸ Comparativo Ventas en Litros <span class="chart-sub" id="subComparativoLitros">AÃ±o actual vs. anterior</span></h3>
+            <h3>⚖️ Comparativo Ventas en Litros <span class="chart-sub" id="subComparativoLitros">Año actual vs. anterior</span></h3>
           </div>
           <div class="chart-container">
             <canvas id="chartComparativoLitros"></canvas>
@@ -269,7 +269,7 @@
       <div class="charts-grid">
         <div class="chart-card">
           <div class="chart-header">
-            <h3>ðŸšš Litros Comprados <span class="chart-sub">Para ambas sucursales</span></h3>
+            <h3>🚚 Litros Comprados <span class="chart-sub">Para ambas sucursales</span></h3>
           </div>
           <div class="chart-container">
             <canvas id="chartComprasLitros"></canvas>
@@ -278,7 +278,7 @@
 
         <div class="chart-card">
           <div class="chart-header">
-            <h3>ðŸ”„ Flujo de Stock en Litros <span class="chart-sub">Ambas sucursales</span></h3>
+            <h3>🔄 Flujo de Stock en Litros <span class="chart-sub">Ambas sucursales</span></h3>
           </div>
           <div class="chart-container">
             <canvas id="chartFlujoStock"></canvas>
@@ -289,7 +289,7 @@
       <div class="charts-grid">
         <div class="chart-card">
           <div class="chart-header">
-            <h3>ðŸ† Productos MÃ¡s Vendidos en LTS <span class="chart-sub">Por sucursal</span></h3>
+            <h3>🏆 Productos Más Vendidos en LTS <span class="chart-sub">Por sucursal</span></h3>
           </div>
           <div class="chart-container">
             <canvas id="chartTopLitrosSuc"></canvas>
@@ -298,7 +298,7 @@
 
         <div class="chart-card">
           <div class="chart-header">
-            <h3>ðŸ’µ Productos MÃ¡s Vendidos en $ <span class="chart-sub">Entre ambas sucursales</span></h3>
+            <h3>💵 Productos Más Vendidos en $ <span class="chart-sub">Entre ambas sucursales</span></h3>
           </div>
           <div class="chart-container">
             <canvas id="chartTopDolares"></canvas>
@@ -307,12 +307,12 @@
       </div>
     </div>
 
-    <!-- ANÃLISIS ADICIONAL -->
+    <!-- ANÁLISIS ADICIONAL -->
     <div id="graficosSection">
     <div class="charts-grid">
       <div class="chart-card large">
         <div class="chart-header">
-          <h3>ðŸ“ˆ Entradas vs Salidas Mensual</h3>
+          <h3>📈 Entradas vs Salidas Mensual</h3>
           <div class="chart-legend-custom">
             <span class="legend-item"><span class="legend-color" style="background: #00b894;"></span>Entradas</span>
             <span class="legend-item"><span class="legend-color" style="background: #d63031;"></span>Salidas</span>
@@ -325,7 +325,7 @@
 
       <div class="chart-card">
         <div class="chart-header">
-          <h3> Stock Valorizado por DepÃ³sito</h3>
+          <h3> Stock Valorizado por Depósito</h3>
         </div>
         <div class="chart-container">
           <canvas id="chartSucursales"></canvas>
@@ -333,12 +333,12 @@
       </div>
     </div>
 
-    <!-- GRÃFICOS ROW 2 -->
+    <!-- GRÁFICOS ROW 2 -->
     <div class="charts-grid">
       <div class="chart-card">
         <div class="chart-header">
-          <h3>ðŸ† Top 5 Productos</h3>
-          <span class="metrica-actual" id="labelMetricaTop">SegÃºn mÃ©trica seleccionada</span>
+          <h3>🏆 Top 5 Productos</h3>
+          <span class="metrica-actual" id="labelMetricaTop">Según métrica seleccionada</span>
         </div>
         <div class="chart-container">
           <canvas id="chartTopProductos"></canvas>
@@ -347,7 +347,7 @@
 
       <div class="chart-card">
         <div class="chart-header">
-          <h3>ðŸ’Ž Top 5 Productos por Margen</h3>
+          <h3>💎 Top 5 Productos por Margen</h3>
         </div>
         <div class="chart-container">
           <canvas id="chartTopMargen"></canvas>
@@ -355,11 +355,11 @@
       </div>
     </div>
 
-    <!-- GRÃFICOS ROW 3 - COMPARATIVO -->
+    <!-- GRÁFICOS ROW 3 - COMPARATIVO -->
     <div class="charts-grid">
       <div class="chart-card large">
         <div class="chart-header">
-          <h3>ðŸ“Š Comparativo Anual de Ventas</h3>
+          <h3>📊 Comparativo Anual de Ventas</h3>
         </div>
         <div class="chart-container">
           <canvas id="chartComparativo"></canvas>
@@ -367,11 +367,11 @@
       </div>
     </div>
 
-    <!-- GRÃFICOS ROW 4 -->
+    <!-- GRÁFICOS ROW 4 -->
     <div class="charts-grid">
       <div class="chart-card">
         <div class="chart-header">
-          <h3>ðŸ“‰ EvoluciÃ³n Mensual de Ventas</h3>
+          <h3>📉 Evolución Mensual de Ventas</h3>
         </div>
         <div class="chart-container">
           <canvas id="chartEvolucion"></canvas>
@@ -380,7 +380,7 @@
 
       <div class="chart-card">
         <div class="chart-header">
-          <h3>ðŸŽ¯ Ventas por ClasificaciÃ³n</h3>
+          <h3>🎯 Ventas por Clasificación</h3>
         </div>
         <div class="chart-container">
           <canvas id="chartClasificacion"></canvas>
@@ -428,11 +428,11 @@
     <!-- TABLA DETALLADA -->
     <div class="card table-card" id="tablaCard">
       <div class="section-title">
-        <span class="icon">ðŸ“‹</span>
+        <span class="icon">📋</span>
         Detalle por Producto
       </div>
       <div class="table-actions">
-        <input type="text" id="searchTable" placeholder="ðŸ” Buscar producto..." class="search-input">
+        <input type="text" id="searchTable" placeholder="🔍 Buscar producto..." class="search-input">
         <select id="filterTableClasificacion" class="filter-select">
           <option value="todas">Todas las clasificaciones</option>
         </select>
@@ -442,10 +442,10 @@
           <thead>
             <tr>
               <th>Producto</th>
-              <th>ClasificaciÃ³n</th>
+              <th>Clasificación</th>
               <th>Litros</th>
               <th>Unidades</th>
-              <th>FacturaciÃ³n</th>
+              <th>Facturación</th>
               <th>% del Total</th>
               <th>Margen %</th>
             </tr>
@@ -457,8 +457,8 @@
 
     <!-- FOOTER DEL DASHBOARD -->
     <div class="dashboard-footer">
-      <p id="footerPeriodo">ðŸ“… PerÃ­odo analizado: â€”</p>
-      <p id="footerActualizacion">ðŸ”„ Ãšltima actualizaciÃ³n: â€” | Generado por Marzialetty Analitic v2.1</p>
+      <p id="footerPeriodo">📅 Período analizado: —</p>
+      <p id="footerActualizacion">🔄 Última actualización: — | Generado por Marzialetty Analitic v2.1</p>
     </div>
   </div>
 
@@ -476,7 +476,7 @@
       </div>
       <div class="chat-messages" id="chatMessages">
         <div class="message bot-message">
-          <p>Â¡Hola! Soy tu asistente de anÃ¡lisis de dashboard. Â¿En quÃ© puedo ayudarte?</p>
+          <p>¡Hola! Soy tu asistente de análisis de dashboard. ¿En qué puedo ayudarte?</p>
         </div>
       </div>
       <div class="chat-input-container">
