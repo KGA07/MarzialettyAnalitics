@@ -195,6 +195,11 @@
       : { texto: '#2d3436', muted: '#636e72', grid: 'rgba(223, 230, 233, 0.5)' };
   };
 
+  // Atajos globales usados por TODOS los módulos al armar sus gráficos
+  window.TEMA_TXT = function () { return window.temaGraficos().texto; };
+  window.TEMA_MUTED = function () { return window.temaGraficos().muted; };
+  window.TEMA_GRID = function () { return window.temaGraficos().grid; };
+
   function alternarTema() {
     const nuevo = window.temaActual() === 'dark' ? 'light' : 'dark';
     aplicarTema(nuevo);

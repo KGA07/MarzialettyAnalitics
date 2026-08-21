@@ -908,10 +908,8 @@ const TOOLTIP_BASE = {
   padding: 12
 };
 
-// Colores de ejes/leyendas segÃºn tema activo (claro/oscuro)
-function TEMA_TXT() { return window.temaGraficos ? temaGraficos().texto : TEMA_TXT(); }
-function TEMA_MUTED() { return window.temaGraficos ? temaGraficos().muted : TEMA_MUTED(); }
-function TEMA_GRID() { return window.temaGraficos ? temaGraficos().grid : TEMA_GRID(); }
+// TEMA_TXT / TEMA_MUTED / TEMA_GRID se definen globalmente en js/comun.js
+// y las comparten todos los módulos del portal.
 
 function renderizarTodosLosGraficos() {
   renderizarVentasLitrosSuc();
@@ -945,7 +943,7 @@ function renderizarTopClientes() {
   }
   vaciarCanvas('chartTopClientes', null);
 
-  const T = window.temaGraficos ? temaGraficos() : { texto: TEMA_TXT(), muted: TEMA_MUTED(), grid: 'rgba(223,230,233,0.5)' };
+  const T = window.temaGraficos();
   const top = cl.top.slice().reverse(); // horizontal: mayor arriba
 
   DashboardState.charts.topClientes = new Chart(canvas.getContext('2d'), {
