@@ -43,7 +43,12 @@ function handleFile(e) {
     try {
       const data = new Uint8Array(evt.target.result);
       const workbook = XLSX.read(data, { type: 'array', cellDates: true });
-      const sheet = workbook.Sheets[workbook.SheetNames[0]];
+      // En planillas maestras la hoja de ventas puede no ser la primera
+      const nombreHoja = workbook.SheetNames.find(n => {
+        const h = n.toLowerCase();
+        return (h.includes('clasi') || h.includes('venta')) && !h.includes('stock');
+      }) || workbook.SheetNames[0];
+      const sheet = workbook.Sheets[nombreHoja];
       const json = XLSX.utils.sheet_to_json(sheet, { defval: '' });
       if (!json.length) {
         showStatus('❌ El archivo no contiene filas de datos.', 'error');
@@ -63,21 +68,23 @@ function procesarDatos(json) {
     const descAdic = parseNumeroAR(row['Descripción Adicional'] || row['Descripcion Adicional']);
     const cantidad = parseNumeroAR(row['Cantidad']);
     const total = parseNumeroAR(row['Total']);
+    // Litros explícitos del archivo si existen; si no, envase x cantidad
+    const litrosExplicito = Number(row['Litros Totales'] ?? row['Litros']);
     // Conversión de fecha unificada en ../js/comun.js
     const fecha = parseFechaISO(row['Fecha de emisión'] || row['Fecha de emision']);
-    
+
     return {
       codigo: row['Cód. Artículo'] || row['Cod. Artículo'] || '',
       descripcion: row['Descripción'] || '',
       descAdicional: descAdic,
       cantidad: cantidad,
-      litros: descAdic * cantidad,
+      litros: isFinite(litrosExplicito) ? litrosExplicito : descAdic * cantidad,
       total: total,
       cliente: row['Razón Social'] || row['Razon Social'] || '',
       clasificacion: row['Clasificación'] || row['Clasificacion'] || '',
       fecha: fecha,
       tipo: row['Tipo de comprobante'] || '',
-      nroComprobante: row['Nro. comprobante'] || ''
+      nroComprobante: row['Nro. comprobante'] || row['Nro. comp'] || ''
     };
   }).filter(r => r.descripcion);
   

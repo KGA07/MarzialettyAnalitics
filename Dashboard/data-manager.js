@@ -146,12 +146,21 @@ const DataManager = (() => {
     return litrosDesdeDescripcion(descripcion);
   }
 
+  // Aviso de progreso tolerante (el overlay solo existe en el navegador)
+  function avisarCarga(texto) {
+    try {
+      if (typeof window !== 'undefined' && typeof window.mostrarCarga === 'function') {
+        window.mostrarCarga(texto);
+      }
+    } catch (e) { /* noop */ }
+  }
+
   // ============================================
   // DETECCIÓN DE TIPO DE ARCHIVO
   // ============================================
 
   const FIRMAS = {
-    ventas: ['litros totales', 'cliente', 'clasificacion', 'cantidad', 'fecha'],
+    ventas: ['litros totales', 'cliente', 'razon social', 'clasificacion', 'cantidad', 'fecha'],
     movimientos: ['cod_artic', 'entrada', 'salida', 'fecha_mov', 'origen'],
     costos: ['importe reposicion', 'ultima compra', 'costo standard']
   };
@@ -215,12 +224,16 @@ const DataManager = (() => {
       litrosUnidad: buscarCol(headers, ['litros/unidad', 'litros unidad']),
       descAdicional: buscarCol(headers, ['descripcion adicional', 'desc adicional', 'adicional']),
       cantidad: buscarCol(headers, ['cantidad']),
-      litrosTotales: buscarCol(headers, ['litros totales']),
+      // 'Litros' simple: columna del histórico maestro de la contadora
+      litrosTotales: buscarCol(headers, ['litros totales', 'litros']),
       total: -1,
       cliente: buscarCol(headers, ['cliente']),
       clasificacion: buscarCol(headers, ['clasificacion']),
       fecha: buscarCol(headers, ['fecha']),
-      tipo: buscarCol(headers, ['tipo'])
+      // Orden específico→genérico: evita confundir "Tipo" de producto con el comprobante
+      tipo: buscarCol(headers, ['tipo de comprobante', 'tipo comprobante', 'tipo comp', 'tipocomp', 'tipo']),
+      sucursalCol: buscarCol(headers, ['sucursal']),
+      nroComp: buscarCol(headers, ['nro. comprobante', 'nro comprobante', 'nro. comp', 'nro comp'])
     };
     c.total = buscarCol(headers, ['total ($)', 'total $', 'importe total', 'total'], [c.litrosTotales]);
     c.cliente = buscarCol(headers, ['cliente', 'razon social', 'razon']);
@@ -242,10 +255,14 @@ const DataManager = (() => {
         ? luCol
         : calcularLitrosUnidad(c.descAdicional !== -1 ? r[c.descAdicional] : null, descripcion);
       const cantidad = c.cantidad !== -1 ? num(r[c.cantidad]) : 0;
-      // Litros de la fila: columna explícita si existe; si no, envase x cantidad
-      const litrosTotales = c.litrosTotales !== -1 && num(r[c.litrosTotales]) > 0
-        ? num(r[c.litrosTotales])
-        : litrosUnidad * cantidad;
+      // Litros de la fila: columna explícita del maestro/export si existe
+      // (se respeta tal cual, incluso 0 o negativos de N/C); si no hay
+      // columna, envase x cantidad.
+      const litrosExplicito = c.litrosTotales !== -1 ? Number(r[c.litrosTotales]) : NaN;
+      const litrosTotales = isFinite(litrosExplicito) && litrosExplicito !== 0
+        ? litrosExplicito
+        : (isFinite(litrosExplicito) ? 0 : litrosUnidad * cantidad);
+      const sucFila = c.sucursalCol !== -1 ? String(r[c.sucursalCol] ?? '').trim() : '';
       filas.push({
         codigo: c.codigo !== -1 ? String(r[c.codigo] ?? '').trim() : '',
         descripcion,
@@ -258,7 +275,8 @@ const DataManager = (() => {
         fecha: f,
         mes: mesKey(f),
         tipo: c.tipo !== -1 ? String(r[c.tipo] ?? '').trim().toUpperCase() : '',
-        sucursal: sucursal || SUCURSAL_TODAS
+        nroComprobante: c.nroComp !== -1 ? String(r[c.nroComp] ?? '').trim().toUpperCase() : '',
+        sucursal: sucFila || sucursal || SUCURSAL_TODAS
       });
     }
     if (!filas.length) throw new Error('El archivo de ventas no contiene filas de datos.');
@@ -272,6 +290,7 @@ const DataManager = (() => {
       descripcion: buscarCol(headers, ['des_artic', 'descripcion']),
       fecha: buscarCol(headers, ['fecha_mov']),
       tComp: buscarCol(headers, ['t_comp']),
+      nroComp: buscarCol(headers, ['n_comp']),
       codDep: buscarCol(headers, ['cod_dep']),
       origen: buscarCol(headers, ['origen']),
       entrada: buscarCol(headers, ['entrada']),
@@ -286,18 +305,24 @@ const DataManager = (() => {
     for (let i = filaCab + 1; i < aoa.length; i++) {
       const r = aoa[i];
       if (!r || r.every(x => x == null || String(x).trim() === '')) continue;
+      // Descartar filas sin código (pies de totales que agrega Tango)
+      const codMov = c.codigo !== -1 ? String(r[c.codigo] ?? '').trim() : '';
+      const entradaMov = num(r[c.entrada]);
+      const salidaMov = num(r[c.salida]);
+      if (!codMov && entradaMov === 0 && salidaMov === 0) continue;
       const f = fecha(c.fecha !== -1 ? r[c.fecha] : null);
       filas.push({
-        codigo: String(r[c.codigo] ?? '').trim(),
+        codigo: codMov,
         descripcion: c.descripcion !== -1 ? String(r[c.descripcion] ?? '').trim() : '',
         litrosUnidad: litrosDesdeDescripcion(c.descripcion !== -1 ? r[c.descripcion] : null),
         fecha: f,
         mes: mesKey(f),
         tComp: c.tComp !== -1 ? String(r[c.tComp] ?? '').trim().toUpperCase() : '',
+        nroComp: c.nroComp !== -1 ? String(r[c.nroComp] ?? '').trim().toUpperCase() : '',
         codDep: c.codDep !== -1 ? String(r[c.codDep] ?? '').trim() : '',
         origen: c.origen !== -1 ? String(r[c.origen] ?? '').trim() : '',
-        entrada: num(r[c.entrada]),
-        salida: num(r[c.salida]),
+        entrada: entradaMov,
+        salida: salidaMov,
         saldo: c.saldo !== -1 ? num(r[c.saldo]) : 0
       });
       const ultima = filas[filas.length - 1];
@@ -416,19 +441,72 @@ const DataManager = (() => {
         }));
       }
 
-      let mejor = null;
+      // Detectar TODAS las hojas reconocibles (una mejor candidata por tipo)
+      const porTipo = {};
       for (const hoja of hojas) {
+        avisarCarga('Analizando "' + hoja.nombre + '"...');
         const det = detectarFilaCabecera(hoja.aoa);
-        if (det.tipo) {
-          const score = puntuarHeaders(hoja.aoa[det.fila])[det.tipo];
-          if (!mejor || score > mejor.score) {
-            mejor = { hoja: hoja.aoa, filaCab: det.fila, tipo: det.tipo, score, nombreHoja: hoja.nombre };
-          }
+        if (!det.tipo) continue;
+        const score = puntuarHeaders(hoja.aoa[det.fila])[det.tipo];
+        if (score < 2) continue;
+        if (!porTipo[det.tipo] || score > porTipo[det.tipo].score) {
+          porTipo[det.tipo] = { hoja: hoja.aoa, nombreHoja: hoja.nombre, filaCab: det.fila, tipo: det.tipo, score };
         }
       }
-      if (!mejor) {
+      const tiposDetectados = Object.keys(porTipo);
+
+      // PLANILLA MAESTRA: un solo libro alimenta varios módulos a la vez
+      if (tiposDetectados.length >= 2) {
+        avisarCarga('Procesando planilla maestra (' + tiposDetectados.length + ' secciones)...');
+        await new Promise(res => setTimeout(res, 30));
+        const detalle = [];
+        let totalFilas = 0;
+        for (const tipo of tiposDetectados) {
+          const sel = porTipo[tipo];
+          let filasTipo;
+          let extraTipo = {};
+          if (tipo === 'ventas') {
+            filasTipo = aVentas(sel.hoja, sel.filaCab, etiquetas.ventas || null);
+          } else if (tipo === 'movimientos') {
+            filasTipo = aMovimientos(sel.hoja, sel.filaCab);
+            if (etiquetas.movimientos && etiquetas.movimientos !== SUCURSAL_TODAS) {
+              for (const m of filasTipo) {
+                if (!NOMBRES_DEPOSITOS[m.codDep]) m.sucursal = etiquetas.movimientos;
+              }
+            }
+          } else {
+            const rc = aCostos(sel.hoja, sel.filaCab);
+            filasTipo = rc.mapa;
+            extraTipo.conCosto = rc.conCosto;
+          }
+          const metaTipo = {
+            nombre: file.name + ' · ' + sel.nombreHoja,
+            tipo,
+            hoja: sel.nombreHoja,
+            filas: tipo === 'costos' ? extraTipo.conCosto : filasTipo.length,
+            fechaCarga: new Date().toISOString()
+          };
+          asignarDatos(tipo, filasTipo, metaTipo);
+          detalle.push({ hoja: sel.nombreHoja, tipo, filas: metaTipo.filas });
+          totalFilas += metaTipo.filas;
+        }
+        return {
+          tipo: 'planilla_maestra',
+          meta: {
+            nombre: file.name,
+            tipo: 'planilla_maestra',
+            hoja: detalle.map(d => d.hoja).join(' + '),
+            filas: totalFilas,
+            detalle,
+            fechaCarga: new Date().toISOString()
+          }
+        };
+      }
+
+      if (!tiposDetectados.length) {
         throw new Error('No se pudo reconocer el tipo de datos. Hojas: ' + hojas.map(h => h.nombre).join(', '));
       }
+      const mejor = porTipo[tiposDetectados[0]];
       aoa = mejor.hoja;
       origenHoja = mejor.nombreHoja;
     } else {
@@ -501,11 +579,15 @@ const DataManager = (() => {
       const previas = state[tipo].filter(f =>
         !(f.mes && mesesNuevos.has(f.mes) && sucsNuevas.has(f.sucursal)));
       let combinadas = previas.concat(filas);
-      // Seguro anti-duplicados exactos (misma operación + sucursal)
+      // Seguro anti-duplicados exactos (misma operación + sucursal + comprobante)
       const vistas = new Set();
       combinadas = combinadas.filter(f => {
-        const k = [f.codigo, f.mes, f.sucursal, f.cantidad, Math.round(f.total * 100),
-          f.fecha ? fecha(f.fecha).getTime() : 0].join('|');
+        const k = [f.codigo, f.mes, f.sucursal,
+          f.cantidad ?? '', f.total != null ? Math.round(f.total * 100) : '',
+          f.entrada ?? '', f.salida ?? '',
+          f.fecha ? fecha(f.fecha).getTime() : 0,
+          String(f.nroComprobante || f.nroComp || '').toUpperCase(),
+          f.saldo != null && f.saldo !== '' ? f.saldo : ''].join('|');
         if (vistas.has(k)) return false;
         vistas.add(k);
         return true;

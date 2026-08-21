@@ -46,7 +46,9 @@ function handleFile(e) {
     try {
       const data = new Uint8Array(evt.target.result);
       const workbook = XLSX.read(data, { type: 'array', cellDates: true });
-      const sheet = workbook.Sheets[workbook.SheetNames[0]];
+      // En planillas maestras la hoja de movimientos no es la primera
+      const nombreHoja = workbook.SheetNames.find(n => n.toLowerCase().includes('mov')) || workbook.SheetNames[0];
+      const sheet = workbook.Sheets[nombreHoja];
       const json = XLSX.utils.sheet_to_json(sheet, { defval: '' });
       
       if (!json.length) {
