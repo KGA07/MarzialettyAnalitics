@@ -15,12 +15,17 @@ const DataManager = (() => {
   const CLAVES = { ventas: 'ventas_v1', movimientos: 'movimientos_v1', costos: 'costos_v1' };
 
   // Mapeo opcional de códigos de depósito a nombres de sucursal.
-  // Ej: { '02': 'Casa Central', '03': 'Las Heras', '04': 'Pico Truncado' }
-  const NOMBRES_DEPOSITOS = {};
+  // Sobrescrito por config.json -> mapaDepositos
+  const NOMBRES_DEPOSITOS = { '02': 'Las Heras', '04': 'Pico Truncado' };
+
+  // Sucursales configurables (config.json -> sucursales)
+  const SUCURSALES = ['Las Heras', 'Pico Truncado'];
+
+  const SUCURSAL_TODAS = 'Ambas sucursales';
 
   // Tipos de comprobante que se consideran transferencias internas
-  // (excluidos del cálculo de compras).
-  const TIPOS_TRANSFERENCIA = ['TRA'];
+  // (excluidos del cálculo de compras): TRA=transferencia, EPT=entrada por transferencia
+  const TIPOS_TRANSFERENCIA = ['TRA', 'EPT'];
 
   // Prioridad de columnas de costo: reposición -> última compra -> standard
   const FUENTES_COSTO = [
@@ -105,6 +110,36 @@ const DataManager = (() => {
     return Math.round(n).toLocaleString('es-AR');
   }
 
+  // --------------------------------------------
+  // LITROS POR ENVASE
+  // 1) Columna "Descripción Adicional" (contenido del envase: 1 / 3,6 / 20 / 25)
+  // 2) Fallback: parsear la descripción ("... 20L", "... 1/4L", "... 25Kg")
+  // Kg se cuenta 1:1 como litro (convención del rubro pinturería).
+  // --------------------------------------------
+  const RE_ENVASE = /(\d+(?:[.,]\d+)?(?:\/\d+)?)\s*(LT|LTS|L|KG|KGS)\b/i;
+
+  function fraccionAStr(s) {
+    const m = String(s).trim().match(/^(\d+(?:[.,]\d+)?)\/(\d+)$/);
+    if (m) return num(m[1]) / num(m[2]);
+    return num(s);
+  }
+
+  function litrosDesdeDescripcion(desc) {
+    if (!desc) return 0;
+    const m = String(desc).match(RE_ENVASE);
+    if (!m) return 0;
+    let v = fraccionAStr(m[1]);
+    const unidad = m[2].toUpperCase();
+    if (unidad === 'ML') v = v / 1000;
+    return v > 0 ? v : 0;
+  }
+
+  function calcularLitrosUnidad(descAdicional, descripcion) {
+    let lu = descAdicional != null && String(descAdicional).trim() !== '' ? num(descAdicional) : 0;
+    if (lu > 0) return lu;
+    return litrosDesdeDescripcion(descripcion);
+  }
+
   // ============================================
   // DETECCIÓN DE TIPO DE ARCHIVO
   // ============================================
@@ -166,12 +201,13 @@ const DataManager = (() => {
   // CONVERSORES A MODELO INTERNO
   // ============================================
 
-  function aVentas(aoa, filaCab) {
+  function aVentas(aoa, filaCab, sucursal) {
     const headers = aoa[filaCab];
     const c = {
-      codigo: buscarCol(headers, ['codigo']),
+      codigo: buscarCol(headers, ['codigo', 'cod. articulo', 'cod articulo', 'codigo articulo']),
       descripcion: buscarCol(headers, ['descripcion']),
       litrosUnidad: buscarCol(headers, ['litros/unidad', 'litros unidad']),
+      descAdicional: buscarCol(headers, ['descripcion adicional', 'desc adicional', 'adicional']),
       cantidad: buscarCol(headers, ['cantidad']),
       litrosTotales: buscarCol(headers, ['litros totales']),
       total: -1,
@@ -190,18 +226,29 @@ const DataManager = (() => {
       const r = aoa[i];
       if (!r || r.every(x => x == null || String(x).trim() === '')) continue;
       const f = fecha(c.fecha !== -1 ? r[c.fecha] : null);
+      const descripcion = c.descripcion !== -1 ? String(r[c.descripcion] ?? '').trim() : '(sin nombre)';
+      const luCol = c.litrosUnidad !== -1 ? num(r[c.litrosUnidad]) : 0;
+      const litrosUnidad = luCol > 0
+        ? luCol
+        : calcularLitrosUnidad(c.descAdicional !== -1 ? r[c.descAdicional] : null, descripcion);
+      const cantidad = c.cantidad !== -1 ? num(r[c.cantidad]) : 0;
+      // Litros de la fila: columna explícita si existe; si no, envase x cantidad
+      const litrosTotales = c.litrosTotales !== -1 && num(r[c.litrosTotales]) > 0
+        ? num(r[c.litrosTotales])
+        : litrosUnidad * cantidad;
       filas.push({
         codigo: c.codigo !== -1 ? String(r[c.codigo] ?? '').trim() : '',
-        descripcion: c.descripcion !== -1 ? String(r[c.descripcion] ?? '').trim() : '(sin nombre)',
-        litrosUnidad: c.litrosUnidad !== -1 ? num(r[c.litrosUnidad]) : 0,
-        cantidad: c.cantidad !== -1 ? num(r[c.cantidad]) : 0,
-        litrosTotales: c.litrosTotales !== -1 ? num(r[c.litrosTotales]) : 0,
+        descripcion,
+        litrosUnidad,
+        cantidad,
+        litrosTotales,
         total: c.total !== -1 ? num(r[c.total]) : 0,
         cliente: c.cliente !== -1 ? String(r[c.cliente] ?? '').trim() : '',
         clasificacion: c.clasificacion !== -1 ? String(r[c.clasificacion] ?? '').trim() : 'Sin clasificar',
         fecha: f,
         mes: mesKey(f),
-        tipo: c.tipo !== -1 ? String(r[c.tipo] ?? '').trim().toUpperCase() : ''
+        tipo: c.tipo !== -1 ? String(r[c.tipo] ?? '').trim().toUpperCase() : '',
+        sucursal: sucursal || SUCURSAL_TODAS
       });
     }
     if (!filas.length) throw new Error('El archivo de ventas no contiene filas de datos.');
@@ -233,6 +280,7 @@ const DataManager = (() => {
       filas.push({
         codigo: String(r[c.codigo] ?? '').trim(),
         descripcion: c.descripcion !== -1 ? String(r[c.descripcion] ?? '').trim() : '',
+        litrosUnidad: litrosDesdeDescripcion(c.descripcion !== -1 ? r[c.descripcion] : null),
         fecha: f,
         mes: mesKey(f),
         tComp: c.tComp !== -1 ? String(r[c.tComp] ?? '').trim().toUpperCase() : '',
@@ -242,6 +290,8 @@ const DataManager = (() => {
         salida: num(r[c.salida]),
         saldo: c.saldo !== -1 ? num(r[c.saldo]) : 0
       });
+      const ultima = filas[filas.length - 1];
+      ultima.sucursal = nombreDeposito(ultima.codDep);
     }
     if (!filas.length) throw new Error('El archivo de movimientos no contiene filas de datos.');
     return filas;
@@ -323,7 +373,8 @@ const DataManager = (() => {
     return lineas.map(l => partirLineaCSV(l, delim));
   }
 
-  async function cargarArchivo(file) {
+  async function cargarArchivo(file, etiquetas) {
+    etiquetas = etiquetas || {};
     const buffer = await file.arrayBuffer();
     const nombre = file.name.toLowerCase();
     let aoa, origenHoja = null;
@@ -361,8 +412,20 @@ const DataManager = (() => {
     }
 
     let filas, extra = {};
-    if (det.tipo === 'ventas') filas = aVentas(aoa, det.fila);
-    else if (det.tipo === 'movimientos') filas = aMovimientos(aoa, det.fila);
+    const sucursalVentas = etiquetas.ventas || null;
+    if (det.tipo === 'ventas') {
+      filas = aVentas(aoa, det.fila, sucursalVentas);
+      if (sucursalVentas && sucursalVentas !== SUCURSAL_TODAS) extra.sucursal = sucursalVentas;
+    }
+    else if (det.tipo === 'movimientos') {
+      filas = aMovimientos(aoa, det.fila);
+      // Fallback: si algún depósito no está mapeado, usar la etiqueta elegida
+      if (etiquetas.movimientos && etiquetas.movimientos !== SUCURSAL_TODAS) {
+        for (const m of filas) {
+          if (!NOMBRES_DEPOSITOS[m.codDep]) m.sucursal = etiquetas.movimientos;
+        }
+      }
+    }
     else {
       const res = aCostos(aoa, det.fila);
       filas = res.mapa;
@@ -376,6 +439,7 @@ const DataManager = (() => {
       filas: det.tipo === 'costos' ? extra.conCosto : filas.length,
       fechaCarga: new Date().toISOString()
     };
+    if (extra.sucursal) meta.sucursal = extra.sucursal;
 
     asignarDatos(det.tipo, filas, meta);
     return { tipo: det.tipo, meta };
@@ -788,21 +852,250 @@ const DataManager = (() => {
   }
 
   // ============================================
-  // API PÚBLICA
+  // REPORTE EJECUTIVO (replica el dashboard de la administrativa)
   // ============================================
+
+  const NOMBRES_CORTOS_MES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+
+  function tituloPeriodo(mesesKeys) {
+    if (!mesesKeys.length) return 'SIN DATOS';
+    const porAnio = {};
+    mesesKeys.forEach(k => {
+      const [a, m] = k.split('-');
+      (porAnio[a] = porAnio[a] || []).push(+m);
+    });
+    const anios = Object.keys(porAnio).sort();
+    const partes = [];
+    for (const a of anios) {
+      const ms = [...new Set(porAnio[a])].sort((x, y) => x - y);
+      const primera = MESES_NOMBRES[ms[0] - 1].toUpperCase();
+      const ultima = MESES_NOMBRES[ms[ms.length - 1] - 1].toUpperCase();
+      let etiqueta;
+      if (ms.length >= 5 && ms[0] <= 3) etiqueta = 'PRIMER SEMESTRE';
+      else if (ms.length >= 5 && ms[0] >= 6) etiqueta = 'SEGUNDO SEMESTRE';
+      else etiqueta = primera !== ultima ? `${primera} - ${ultima}` : primera;
+      partes.push(`${etiqueta} ${a}`);
+    }
+    return partes.join(' / ');
+  }
+
+  function calcularReporte(filtros) {
+    filtros = filtros || {};
+    const sucFiltro = filtros.sucursal || 'todas';
+
+    const alertas = [];
+    const hayCostos = Object.keys(state.costos).length > 0;
+
+    // ---- filtrado por sucursal (coincidencia exacta de etiqueta) ----
+    const ventasF = state.ventas.filter(v => sucFiltro === 'todas' || v.sucursal === sucFiltro);
+    const movsF = state.movimientos.filter(m => sucFiltro === 'todas' || m.sucursal === sucFiltro);
+
+    // ---- período analizado ----
+    const mesesSet = new Set();
+    ventasF.forEach(v => { if (v.mes) mesesSet.add(v.mes); });
+    movsF.forEach(m => { if (m.mes) mesesSet.add(m.mes); });
+    const mesesKeys = [...mesesSet].sort();
+    const titulo = tituloPeriodo(mesesKeys);
+
+    // ---- KPI 1: LITROS VENDIDOS ----
+    const litrosVendidos = ventasF.reduce((s, v) => s + v.litrosTotales, 0);
+
+    // ---- KPI 2: VENTAS TOTALES ----
+    const ventasTotales = ventasF.reduce((s, v) => s + v.total, 0);
+
+    // ---- KPI 3: VARIACIÓN VS. AÑO ANTERIOR (mismos meses) ----
+    const aniosPresentes = [...new Set(mesesKeys.map(k => k.split('-')[0]))].sort();
+    const anioActual = aniosPresentes[aniosPresentes.length - 1];
+    const anioPrevio = String(+anioActual - 1);
+    const mesesActuales = mesesKeys.filter(k => k.startsWith(anioActual)).map(k => k.slice(5));
+    const clavesPrevias = mesesActuales.map(m => anioPrevio + '-' + m);
+    const litrosPrevios = state.ventas
+      .filter(v => clavesPrevias.includes(v.mes))
+      .reduce((s, v) => s + v.litrosTotales, 0);
+    const variacionDisponible = litrosPrevios > 0 && litrosVendidos > 0;
+    let variacionPct = null, deltaLitros = 0, sucursalLider = '';
+    if (variacionDisponible) {
+      deltaLitros = litrosVendidos - litrosPrevios;
+      variacionPct = (deltaLitros / litrosPrevios) * 100;
+      // sucursal que más aportó al crecimiento
+      const porSuc = {};
+      for (const v of ventasF) {
+        if (!v.litrosTotales) continue;
+        const prev = state.ventas.find(x =>
+          x.mes && clavesPrevias.includes(x.mes) &&
+          x.codigo === v.codigo && x.sucursal === v.sucursal);
+        if (prev) porSuc[v.sucursal] = (porSuc[v.sucursal] || 0) + (v.litrosTotales - prev.litrosTotales);
+      }
+      const orden = Object.entries(porSuc).sort((a, b) => b[1] - a[1]);
+      if (orden.length && orden[0][1] > 0) sucursalLider = orden[0][0];
+    } else if (state.ventas.length) {
+      alertas.push(`Para calcular la variación interanual también se necesitan datos de ${anioPrevio} en el archivo de ventas.`);
+    }
+
+    // ---- KPI 4: STOCK FINAL EN LITROS (último saldo por artículo+depósito dentro del período) ----
+    const finPeriodo = mesesKeys.length ? mesesKeys[mesesKeys.length - 1] : null;
+    const ultimoSaldo = new Map();
+    for (const m of movsF) {
+      if (!m.codDep) continue;
+      if (finPeriodo && m.mes && m.mes > finPeriodo) continue;
+      const key = m.codigo + '|' + m.codDep;
+      const previo = ultimoSaldo.get(key);
+      if (!previo || (m.fecha && previo.fecha && m.fecha >= previo.fecha)) ultimoSaldo.set(key, m);
+    }
+    let stockFinalLitros = 0, stockValorizado = null;
+    for (const [, m] of ultimoSaldo) {
+      if (m.saldo > 0) stockFinalLitros += m.saldo * (m.litrosUnidad || 0);
+      if (hayCostos && m.saldo > 0) {
+        const c = state.costos[m.codigo];
+        if (c) stockValorizado = (stockValorizado || 0) + m.saldo * c.costo;
+      }
+    }
+
+    // ---- KPI 5: COMPRAS REALIZADAS (entradas sin transferencias internas) ----
+    let comprasLitros = 0, comprasPesos = null;
+    const comprasPorMes = {};
+    for (const m of movsF) {
+      if (m.entrada <= 0 || TIPOS_TRANSFERENCIA.includes(m.tComp)) continue;
+      const lit = m.entrada * (m.litrosUnidad || 0);
+      comprasLitros += lit;
+      if (m.mes) comprasPorMes[m.mes] = (comprasPorMes[m.mes] || 0) + lit;
+      if (hayCostos) {
+        const c = state.costos[m.codigo];
+        if (c) comprasPesos = (comprasPesos || 0) + m.entrada * c.costo;
+      }
+    }
+    if (!hayCostos) alertas.push('Precios de costos sin cargar: las compras no quedan valorizadas en pesos.');
+
+    // ---- GRÁFICO: ventas en litros por sucursal (mensual) ----
+    const sucursalesDetectadas = [...new Set(
+      ventasF.filter(v => v.litrosTotales > 0).map(v => v.sucursal)
+    )];
+    const mesesVentas = [...new Set(ventasF.filter(v => v.litrosTotales > 0).map(v => v.mes))]
+      .filter(Boolean).sort();
+    const ventasLitrosSucursal = {
+      labels: mesesVentas.map(k => NOMBRES_CORTOS_MES[+k.slice(5) - 1] + ' ' + k.slice(2, 4)),
+      datasets: sucursalesDetectadas.map(s => ({
+        label: s,
+        datos: mesesVentas.map(k => Math.round(ventasF
+          .filter(v => v.mes === k && v.sucursal === s)
+          .reduce((acc, v) => acc + v.litrosTotales, 0)))
+      }))
+    };
+
+    // ---- GRÁFICO: comparativo litros año actual vs anterior ----
+    const aniosLitros = new Set();
+    state.ventas.forEach(v => { if (v.mes && v.litrosTotales > 0) aniosLitros.add(v.mes.split('-')[0]); });
+    const aniosArr = [...aniosLitros].sort();
+    const mesesConDatos = [...new Set(
+      state.ventas.filter(v => v.litrosTotales > 0 && aniosArr.includes(String(anioActual)))
+        .map(v => +v.mes.slice(5))
+    )].sort((a, b) => a - b);
+    const comparativoLitros = {
+      disponible: aniosArr.length > 1,
+      sucursal: sucFiltro,
+      labels: mesesConDatos.map(m => NOMBRES_CORTOS_MES[m - 1]),
+      datasets: aniosArr.map(a => ({
+        label: a,
+        datos: mesesConDatos.map(m => Math.round(state.ventas
+          .filter(v => v.mes === a + '-' + String(m).padStart(2, '0') && v.litrosTotales > 0)
+          .reduce((s, v) => s + v.litrosTotales, 0)))
+      })),
+      anioActual, anioPrevio
+    };
+
+    // ---- GRÁFICO: litros comprados por mes ----
+    const comprasLabels = Object.keys(comprasPorMes).sort()
+      .map(k => NOMBRES_CORTOS_MES[+k.slice(5) - 1] + ' ' + k.slice(2, 4));
+    const comprasDatos = Object.keys(comprasPorMes).sort().map(k => Math.round(comprasPorMes[k]));
+
+    // ---- GRÁFICO: flujo de stock en litros (acumulado entradas - salidas) ----
+    const mesesMovs = [...new Set(movsF.map(m => m.mes).filter(Boolean))].sort();
+    let acum = 0;
+    const flujoDatos = mesesMovs.map(k => {
+      acum += movsF
+        .filter(m => m.mes === k)
+        .reduce((s, m) => s + (m.entrada - m.salida) * (m.litrosUnidad || 0), 0);
+      return Math.round(acum);
+    });
+    const flujoStock = {
+      labels: mesesMovs.map(k => NOMBRES_CORTOS_MES[+k.slice(5) - 1] + ' ' + k.slice(2, 4)),
+      datos: flujoDatos
+    };
+
+    // ---- GRÁFICO: top productos en litros por sucursal ----
+    const aggProd = new Map();
+    for (const v of ventasF) {
+      if (v.litrosTotales <= 0) continue;
+      if (!aggProd.has(v.codigo)) aggProd.set(v.codigo, { descripcion: v.descripcion, porSucursal: {}, litros: 0 });
+      const p = aggProd.get(v.codigo);
+      p.porSucursal[v.sucursal] = (p.porSucursal[v.sucursal] || 0) + v.litrosTotales;
+      p.litros += v.litrosTotales;
+    }
+    const topLitros = [...aggProd.values()].sort((a, b) => b.litros - a.litros).slice(0, 6);
+    const sucursalesTop = [...new Set(topLitros.flatMap(p => Object.keys(p.porSucursal)))];
+    const topProductosLitros = {
+      labels: topLitros.map(p => truncar(p.descripcion, 26)),
+      datasets: sucursalesTop.map(s => ({
+        label: s,
+        datos: topLitros.map(p => Math.round(p.porSucursal[s] || 0))
+      }))
+    };
+
+    // ---- GRÁFICO: top productos en $ ----
+    const aggDol = new Map();
+    for (const v of ventasF) {
+      if (!aggDol.has(v.codigo)) aggDol.set(v.codigo, { descripcion: v.descripcion, total: 0 });
+      aggDol.get(v.codigo).total += v.total;
+    }
+    const topDol = [...aggDol.values()].sort((a, b) => b.total - a.total).slice(0, 6);
+    const topProductosDolares = {
+      labels: topDol.map(p => truncar(p.descripcion, 26)),
+      datos: topDol.map(p => Math.round(p.total))
+    };
+
+    return {
+      modo: state.modo,
+      meta: state.meta,
+      tituloPeriodo: titulo,
+      sucursalFiltro: sucFiltro,
+      sucursalesConfig: [SUCURSAL_TODAS, ...SUCURSALES],
+      kpis: {
+        litrosVendidos,
+        ventasTotales,
+        variacion: { disponible: variacionDisponible, pct: variacionPct, deltaLitros, sucursalLider, anioPrevio },
+        stockFinalLitros,
+        stockValorizado,
+        comprasLitros,
+        comprasPesos
+      },
+      charts: {
+        ventasLitrosSucursal,
+        comparativoLitros,
+        comprasLitros: { labels: comprasLabels, datos: comprasDatos },
+        flujoStock,
+        topProductosLitros,
+        topProductosDolares
+      },
+      alertas
+    };
+  }
 
   return {
     init,
     cargarArchivo,
     calcular,
+    calcularReporte,
     restablecerDemo,
     estadoResumen,
     etiquetaMes,
     fmtMiles,
     nombreDeposito,
+    SUCURSAL_TODAS,
+    sucursalesConfig: () => [SUCURSAL_TODAS, ...SUCURSALES],
     _internos: {
       norm, num, fecha, detectarTipo, detectarFilaCabecera, csvAAoa,
-      aVentas, aMovimientos, aCostos, puntuarHeaders
+      aVentas, aMovimientos, aCostos, puntuarHeaders,
+      litrosDesdeDescripcion, estado: state
     }
   };
 })();

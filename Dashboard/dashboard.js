@@ -32,14 +32,23 @@ document.addEventListener('DOMContentLoaded', () => {
 
 function refrescar() {
   DashboardState.modelo = DataManager.calcular(leerFiltros());
+  DashboardState.reporte = DataManager.calcularReporte(leerFiltrosReporte());
   poblarFiltros();
+  actualizarBanner();
   actualizarKPIs();
+  actualizarKPIsReporte();
   actualizarAlertas();
   actualizarEstadosCarga();
   destruirCharts();
   renderizarTodosLosGraficos();
   renderizarTabla();
   actualizarFooter();
+}
+
+function leerFiltrosReporte() {
+  return {
+    sucursal: document.getElementById('filterSucursalVentas')?.value || 'todas'
+  };
 }
 
 function destruirCharts() {
@@ -62,9 +71,26 @@ function leerFiltros() {
 // ============================================
 
 function setupFiltros() {
-  ['filterPeriodo', 'filterSucursal', 'filterMetrica'].forEach(id => {
+  ['filterPeriodo', 'filterSucursal', 'filterMetrica', 'filterSucursalVentas'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.addEventListener('change', refrescar);
+  });
+  poblarSelectoresSucursal();
+}
+
+function poblarSelectoresSucursal() {
+  const opciones = DataManager.sucursalesConfig();
+  ['sucursalVentas', 'sucursalMovimientos', 'filterSucursalVentas'].forEach(id => {
+    const sel = document.getElementById(id);
+    if (!sel) return;
+    const actual = sel.value || 'todas';
+    sel.innerHTML = opciones.map(s =>
+      `<option value="${escapar(s)}">${escapar(s)}</option>`).join('');
+    if (!id.startsWith('filter')) {
+      sel.value = opciones[opciones.length - 1] || '';
+    } else {
+      sel.value = [...sel.options].some(o => o.value === actual) ? actual : 'todas';
+    }
   });
 }
 
@@ -128,9 +154,13 @@ function setupCargaArchivos() {
 }
 
 async function procesarArchivos(files) {
+  const etiquetas = {
+    ventas: document.getElementById('sucursalVentas')?.value || null,
+    movimientos: document.getElementById('sucursalMovimientos')?.value || null
+  };
   for (const file of Array.from(files)) {
     try {
-      const res = await DataManager.cargarArchivo(file);
+      const res = await DataManager.cargarArchivo(file, etiquetas);
       console.log(`📥 ${file.name}: ${res.tipo} (${res.meta.filas} filas)`);
     } catch (error) {
       console.error('❌', error);
@@ -230,14 +260,54 @@ function actualizarKPIs() {
 
   const etiquetasMetrica = { facturacion: 'Facturación ($)', litros: 'Litros vendidos', unidades: 'Unidades' };
   setTexto('labelMetricaTop', etiquetasMetrica[m.filtrosAplicados.metrica] || '');
+}
 
-  const hero = document.getElementById('heroSubtitulo');
-  if (hero) {
-    const rango = m.meses.length
-      ? `${m.meses[0].label} - ${m.meses[m.meses.length - 1].label}`
-      : 'sin datos cargados';
-    hero.textContent = `Análisis de desempeño | ${rango} | ${m.depositos.length} depósitos detectados`;
+function actualizarBanner() {
+  const r = DashboardState.reporte;
+  if (!r) return;
+  setTexto('reportePeriodo', r.tituloPeriodo + (r.sucursalFiltro !== 'todas' ? ' · ' + r.sucursalFiltro.toUpperCase() : ''));
+}
+
+function actualizarKPIsReporte() {
+  const r = DashboardState.reporte;
+  if (!r) return;
+  const k = r.kpis;
+
+  // Litros vendidos
+  setTexto('krpLitros', fmtLitros(k.litrosVendidos));
+
+  // Ventas totales
+  setTexto('krpVentas', '$ ' + DataManager.fmtMiles(k.ventasTotales));
+
+  // Variación vs año anterior
+  setTexto('krpAnioPrevio', k.variacion.anioPrevio || '');
+  if (k.variacion.disponible) {
+    const pct = k.variacion.pct;
+    const delta = k.variacion.deltaLitros;
+    setTexto('krpVariacion', (pct >= 0 ? '+ ' : '') + pct.toFixed(2).replace('.', ',') + '%');
+    setTexto('krpVariacionSub',
+      (delta >= 0 ? '+' : '') + DataManager.fmtMiles(delta) + ' Lts vendidos' +
+      (k.variacion.sucursalLider ? ` (${k.variacion.sucursalLider})` : ''));
+  } else {
+    setTexto('krpVariacion', '—');
+    setTexto('krpVariacionSub', `Sin datos de ${k.variacion.anioPrevio || 'año anterior'} para comparar`);
   }
+
+  // Stock final
+  setTexto('krpStockFinal', fmtLitros(k.stockFinalLitros));
+
+  // Compras
+  setTexto('krpComprasSub', DataManager.fmtMiles(k.comprasLitros) + ' litros comprados');
+  setTexto('krpCompras', k.comprasPesos != null ? '$ ' + DataManager.fmtMiles(k.comprasPesos) : 'sin costos');
+
+  // Subtítulo comparativo
+  const comp = r.charts.comparativoLitros;
+  setTexto('subComparativoLitros',
+    comp.disponible ? `${comp.anioPrevio} vs. ${comp.anioActual}` : 'Requiere datos de dos años');
+}
+
+function fmtLitros(n) {
+  return DataManager.fmtMiles(n) + ' Lts';
 }
 
 function setTexto(id, txt) {
@@ -427,6 +497,7 @@ async function exportarAExcel() {
     wb_actual.created = new Date();
 
     hojaResumen(wb_actual, m);
+    hojaReporteEjecutivo(wb_actual);
     hojaVentas(wb_actual, m);
     hojaStockCompras(wb_actual, m);
     hojaProductos(wb_actual, m);
@@ -506,6 +577,71 @@ function hojaResumen(wb, m) {
       ws.getCell('A' + f++).value = '• ' + a;
     });
   }
+}
+
+function hojaReporteEjecutivo(wb) {
+  const r = DashboardState.reporte;
+  if (!r) return;
+  const ws = wb.addWorksheet('Reporte Ejecutivo', { properties: { tabColor: { argb: 'FFFFC000' } } });
+  configurarAnchoColumnas(ws);
+
+  const t = ws.getCell('A1');
+  t.value = 'REPORTE DE VENTAS, COMPRAS Y STOCK';
+  t.font = { bold: true, size: 16, color: { argb: EXPORT_CFG.colores.blanco } };
+  t.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: EXPORT_CFG.colores.oscuro } };
+  ws.mergeCells('A1:E1');
+  ws.getRow(1).height = 28;
+
+  let f = 3;
+  ws.getCell('A' + f++).value = 'Período: ' + r.tituloPeriodo;
+  ws.getCell('A' + f++).value = 'Sucursal: ' + (r.sucursalFiltro === 'todas' ? 'Ambas sucursales' : r.sucursalFiltro);
+  f++;
+
+  f = tituloSeccion(ws, f, 'Indicadores del Reporte');
+  const k = r.kpis;
+  f = agregarTabla(ws, 'TReporteKPIs', f, ['Indicador', 'Valor'], [
+    ['Litros Vendidos', redondear(k.litrosVendidos)],
+    ['Ventas Totales ($)', redondear(k.ventasTotales)],
+    ['Variación vs ' + (k.variacion.anioPrevio || 'año anterior') + ' (%)',
+      k.variacion.disponible ? Number(k.variacion.pct.toFixed(2)) : 'Sin datos previos'],
+    ['Stock Final (Lts)', redondear(k.stockFinalLitros)],
+    ['Compras Realizadas ($)', k.comprasPesos != null ? redondear(k.comprasPesos) : 'Sin costos'],
+    ['Compras (Lts)', redondear(k.comprasLitros)]
+  ], { 2: FMT_DECIMAL });
+  f++;
+
+  f = tituloSeccion(ws, f, '🛢️ Ventas en Litros por Sucursal');
+  f = agregarImagen(ws, 'ventasLitrosSuc', f);
+  const vls = r.charts.ventasLitrosSucursal;
+  if (vls.labels.length) {
+    const cols = ['Mes'].concat(vls.datasets.map(d => d.label));
+    const filas = vls.labels.map((l, i) => cols.map((_, ci) => ci === 0 ? l : vls.datasets[ci - 1].datos[i - 1]));
+    f = agregarTabla(ws, 'TVentasLitrosSuc', f, cols, filas, { 2: FMT_ENTERO });
+  }
+  f++;
+
+  f = tituloSeccion(ws, f, '⚖️ Comparativo de Litros Interanual');
+  f = agregarImagen(ws, 'comparativoLitros', f);
+  const cl = r.charts.comparativoLitros;
+  if (cl.disponible) {
+    const cols2 = ['Mes'].concat(cl.datasets.map(d => d.label));
+    const filas2 = cl.labels.map((l, i) => cols2.map((_, ci) => ci === 0 ? l : cl.datasets[ci - 1].datos[i - 1]));
+    f = agregarTabla(ws, 'TComparativoLitros', f, cols2, filas2, { 2: FMT_ENTERO });
+  }
+  f++;
+
+  f = tituloSeccion(ws, f, '🚚 Litros Comprados por Mes');
+  f = agregarImagen(ws, 'comprasLitros', f);
+  f = agregarTabla(ws, 'TComprasLitros', f, ['Mes', 'Litros'],
+    r.charts.comprasLitros.labels.map((l, i) => [l, r.charts.comprasLitros.datos[i]]),
+    { 2: FMT_ENTERO });
+  f++;
+
+  f = tituloSeccion(ws, f, '🔄 Flujo de Stock Acumulado (Lts)');
+  f = agregarImagen(ws, 'flujoStock', f);
+  f = agregarTabla(ws, 'TFlujoStock', f, ['Mes', 'Acumulado (Lts)'],
+    r.charts.flujoStock.labels.map((l, i) => [l, r.charts.flujoStock.datos[i]]),
+    { 2: FMT_ENTERO });
 }
 
 function hojaVentas(wb, m) {
@@ -592,6 +728,26 @@ function hojaProductos(wb, m) {
     ['Producto', 'Clasificación', 'Litros', 'Unidades', 'Facturación', '% del Total', 'Margen %'],
     detalleFilas,
     { 3: FMT_DECIMAL, 4: FMT_ENTERO, 5: FMT_DINERO, 6: FMT_PORCENTAJE, 7: FMT_PORCENTAJE });
+
+  // Rankings del reporte ejecutivo
+  const r = DashboardState.reporte;
+  if (r) {
+    const tl = r.charts.topProductosLitros;
+    if (tl.labels.length) {
+      f = tituloSeccion(ws, f, '🏆 Top Productos en Litros por Sucursal');
+      f = agregarImagen(ws, 'topLitrosSuc', f);
+      const colsT = ['Producto'].concat(tl.datasets.map(d => d.label));
+      const filasT = tl.labels.map((l, i) => colsT.map((_, ci) => ci === 0 ? l : tl.datasets[ci - 1].datos[i - 1]));
+      f = agregarTabla(ws, 'TTopLitrosSuc', f, colsT, filasT, { 2: FMT_ENTERO });
+    }
+    const td = r.charts.topProductosDolares;
+    if (td.labels.length) {
+      f = tituloSeccion(ws, f, '💵 Top Productos en $ (entre sucursales)');
+      f = agregarImagen(ws, 'topDolares', f);
+      f = agregarTabla(ws, 'TTopDolares', f, ['Producto', 'Facturación ($)'],
+        td.labels.map((l, i) => [l, td.datos[i]]), { 2: FMT_DINERO });
+    }
+  }
 }
 
 function metricaEtiqueta(metrica) {
@@ -682,6 +838,12 @@ const TOOLTIP_BASE = {
 };
 
 function renderizarTodosLosGraficos() {
+  renderizarVentasLitrosSuc();
+  renderizarComparativoLitros();
+  renderizarComprasLitros();
+  renderizarFlujoStock();
+  renderizarTopLitrosSuc();
+  renderizarTopDolares();
   renderizarEntradasSalidas();
   renderizarDistribucionDepositos();
   renderizarTopProductos();
@@ -690,6 +852,267 @@ function renderizarTodosLosGraficos() {
   renderizarEvolucion();
   renderizarClasificacion();
 }
+
+// ============================================
+// GRÁFICOS DEL REPORTE EJECUTIVO
+// ============================================
+
+const PALETA_SUCURSALES = ['#f1c40f', '#0984e3', '#00b894', '#d63031', '#636e72'];
+
+function opcionesBarrasLitros() {
+  return {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { position: 'top', labels: { color: '#2d3436', font: { weight: '600', size: 11 }, padding: 14 } },
+      tooltip: {
+        ...TOOLTIP_BASE,
+        callbacks: { label: ctx => ctx.dataset.label + ': ' + ctx.parsed.y.toLocaleString('es-AR') + ' Lts' }
+      }
+    },
+    scales: {
+      x: { ticks: { color: '#636e72', font: { weight: '600' } }, grid: { display: false } },
+      y: {
+        beginAtZero: true,
+        ticks: { color: '#636e72', callback: v => v.toLocaleString('es-AR') },
+        grid: { color: 'rgba(223, 230, 233, 0.5)' }
+      }
+    },
+    animation: { duration: 900, easing: 'easeOutQuart' }
+  };
+}
+
+function renderizarVentasLitrosSuc() {
+  const canvas = document.getElementById('chartVentasLitrosSuc');
+  if (!canvas) return;
+  const d = DashboardState.reporte.charts.ventasLitrosSucursal;
+
+  if (!d.labels.length || !d.datasets.length) {
+    vaciarCanvas('chartVentasLitrosSuc', 'Cargá el archivo de Ventas (con sucursal) para ver este gráfico.');
+    return;
+  }
+  vaciarCanvas('chartVentasLitrosSuc', null);
+
+  DashboardState.charts.ventasLitrosSuc = new Chart(canvas.getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels: d.labels,
+      datasets: d.datasets.map((ds, i) => ({
+        label: ds.label,
+        data: ds.datos,
+        backgroundColor: PALETA_SUCURSALES[i % PALETA_SUCURSALES.length] + 'cc',
+        borderColor: PALETA_SUCURSALES[i % PALETA_SUCURSALES.length],
+        borderWidth: 2,
+        borderRadius: 8
+      }))
+    },
+    options: opcionesBarrasLitros()
+  });
+}
+
+function renderizarComparativoLitros() {
+  const canvas = document.getElementById('chartComparativoLitros');
+  if (!canvas) return;
+  const d = DashboardState.reporte.charts.comparativoLitros;
+
+  if (!d.disponible) {
+    vaciarCanvas('chartComparativoLitros',
+      `El comparativo interanual se activa cuando los datos incluyen también ${d.anioPrevio}.`);
+    return;
+  }
+  vaciarCanvas('chartComparativoLitros', null);
+
+  DashboardState.charts.comparativoLitros = new Chart(canvas.getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels: d.labels,
+      datasets: d.datasets.map((ds, i) => ({
+        label: ds.label,
+        data: ds.datos,
+        backgroundColor: (i === d.datasets.length - 1 ? '#f1c40f' : '#b2bec3') + 'dd',
+        borderColor: i === d.datasets.length - 1 ? '#f1c40f' : '#b2bec3',
+        borderWidth: 2,
+        borderRadius: 8
+      }))
+    },
+    options: opcionesBarrasLitros()
+  });
+}
+
+function renderizarComprasLitros() {
+  const canvas = document.getElementById('chartComprasLitros');
+  if (!canvas) return;
+  const d = DashboardState.reporte.charts.comprasLitros;
+
+  if (!d.labels.length) {
+    vaciarCanvas('chartComprasLitros', 'Cargá Movimientos de Stock para ver las compras del período.');
+    return;
+  }
+  vaciarCanvas('chartComprasLitros', null);
+
+  DashboardState.charts.comprasLitros = new Chart(canvas.getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels: d.labels,
+      datasets: [{
+        label: 'Litros comprados',
+        data: d.datos,
+        backgroundColor: 'rgba(9, 132, 227, 0.8)',
+        borderColor: '#0984e3',
+        borderWidth: 2,
+        borderRadius: 8
+      }]
+    },
+    options: opcionesBarrasLitros()
+  });
+}
+
+function renderizarFlujoStock() {
+  const canvas = document.getElementById('chartFlujoStock');
+  if (!canvas) return;
+  const d = DashboardState.reporte.charts.flujoStock;
+
+  if (!d.labels.length) {
+    vaciarCanvas('chartFlujoStock', 'Cargá Movimientos de Stock para ver el flujo acumulado.');
+    return;
+  }
+  vaciarCanvas('chartFlujoStock', null);
+
+  DashboardState.charts.flujoStock = new Chart(canvas.getContext('2d'), {
+    type: 'line',
+    data: {
+      labels: d.labels,
+      datasets: [{
+        label: 'Stock acumulado (Lts)',
+        data: d.datos,
+        borderColor: '#00b894',
+        backgroundColor: 'rgba(0, 184, 148, 0.12)',
+        borderWidth: 3,
+        fill: true,
+        tension: 0.35,
+        pointBackgroundColor: '#00b894',
+        pointBorderColor: '#ffffff',
+        pointRadius: 5,
+        pointHoverRadius: 7
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'top', labels: { color: '#2d3436', font: { weight: '600', size: 11 } } },
+        tooltip: {
+          ...TOOLTIP_BASE,
+          callbacks: { label: ctx => ctx.parsed.y.toLocaleString('es-AR') + ' Lts acumulados' }
+        }
+      },
+      scales: {
+        x: { ticks: { color: '#636e72', font: { weight: '600' } }, grid: { display: false } },
+        y: {
+          ticks: { color: '#636e72', callback: v => v.toLocaleString('es-AR') },
+          grid: { color: 'rgba(223, 230, 233, 0.5)' }
+        }
+      },
+      animation: { duration: 900 }
+    }
+  });
+}
+
+function renderizarTopLitrosSuc() {
+  const canvas = document.getElementById('chartTopLitrosSuc');
+  if (!canvas) return;
+  const d = DashboardState.reporte.charts.topProductosLitros;
+
+  if (!d.labels.length) {
+    vaciarCanvas('chartTopLitrosSuc', 'Cargá Ventas para ver el ranking de productos en litros.');
+    return;
+  }
+  vaciarCanvas('chartTopLitrosSuc', null);
+
+  DashboardState.charts.topLitrosSuc = new Chart(canvas.getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels: d.labels,
+      datasets: d.datasets.map((ds, i) => ({
+        label: ds.label,
+        data: ds.datos,
+        backgroundColor: PALETA_SUCURSALES[i % PALETA_SUCURSALES.length] + 'cc',
+        borderColor: PALETA_SUCURSALES[i % PALETA_SUCURSALES.length],
+        borderWidth: 2,
+        borderRadius: 6
+      }))
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'top', labels: { color: '#2d3436', font: { weight: '600', size: 11 } } },
+        tooltip: {
+          ...TOOLTIP_BASE,
+          callbacks: { label: ctx => ctx.dataset.label + ': ' + ctx.parsed.x.toLocaleString('es-AR') + ' Lts' }
+        }
+      },
+      scales: {
+        x: {
+          stacked: true,
+          beginAtZero: true,
+          ticks: { color: '#636e72', callback: v => v.toLocaleString('es-AR') },
+          grid: { color: 'rgba(223, 230, 233, 0.5)' }
+        },
+        y: { stacked: true, ticks: { color: '#2d3436', font: { size: 10 } }, grid: { display: false } }
+      }
+    }
+  });
+}
+
+function renderizarTopDolares() {
+  const canvas = document.getElementById('chartTopDolares');
+  if (!canvas) return;
+  const d = DashboardState.reporte.charts.topProductosDolares;
+
+  if (!d.labels.length) {
+    vaciarCanvas('chartTopDolares', 'Cargá Ventas para ver el ranking de productos en pesos.');
+    return;
+  }
+  vaciarCanvas('chartTopDolares', null);
+
+  DashboardState.charts.topDolares = new Chart(canvas.getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels: d.labels,
+      datasets: [{
+        label: 'Facturación ($)',
+        data: d.datos,
+        backgroundColor: 'rgba(241, 196, 15, 0.85)',
+        borderColor: '#f1c40f',
+        borderWidth: 2,
+        borderRadius: 6
+      }]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          ...TOOLTIP_BASE,
+          callbacks: { label: ctx => '$' + ctx.parsed.x.toLocaleString('es-AR') }
+        }
+      },
+      scales: {
+        x: {
+          beginAtZero: true,
+          ticks: { color: '#636e72', callback: v => '$' + (v / 1000000).toFixed(1) + 'M' },
+          grid: { color: 'rgba(223, 230, 233, 0.5)' }
+        },
+        y: { ticks: { color: '#2d3436', font: { size: 10 } }, grid: { display: false } }
+      }
+    }
+  });
+}
+
 
 function vaciarCanvas(canvasId, mensaje) {
   const canvas = document.getElementById(canvasId);
@@ -1075,7 +1498,7 @@ function actualizarFooter() {
   }
   const upd = document.getElementById('footerActualizacion');
   if (upd) {
-    upd.textContent = `🔄 Última actualización: ${new Date().toLocaleString('es-AR')} | Generado por Marzialetty Analitic v2.1`;
+    upd.textContent = `🔄 Última actualización: ${new Date().toLocaleString('es-AR')} | Generado por Marzialetty Analitic v2.2`;
   }
 }
 

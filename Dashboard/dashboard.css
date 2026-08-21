@@ -827,9 +827,183 @@ tbody tr:nth-child(even):hover {
     box-shadow: none;
     border: 1px solid #ddd;
   }
-  
-  .dashboard-hero {
-    background: #f8f9fa;
+
+  .reporte-banner {
+    background: #f8f9fa !important;
     border: 1px solid #ddd;
+    box-shadow: none;
   }
+
+  .reporte-titulo, .kpi-reporte-valor {
+    color: #2d3436 !important;
+  }
+
+  .reporte-periodo, .kpi-reporte-label {
+    color: #b8860b !important;
+  }
+
+  .kpi-reporte-card {
+    background: #ffffff !important;
+    border: 1px solid #ddd;
+    border-left: 5px solid #f1c40f;
+    color: #2d3436;
+    box-shadow: none;
+  }
+}
+/* ============================================
+   REPORTE EJECUTIVO - estilo del dashboard de la administrativa
+   (banner oscuro, acentos dorados, 5 tarjetas KPI)
+   ============================================ */
+
+.reporte-banner {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  flex-wrap: wrap;
+  background: linear-gradient(135deg, #1e2528 0%, #2d3436 65%, #3a4247 100%);
+  border-radius: 20px;
+  padding: 28px 32px;
+  margin-bottom: 26px;
+  border-bottom: 4px solid #f1c40f;
+  box-shadow: 0 14px 34px rgba(45, 52, 54, 0.35);
+}
+
+.reporte-logo svg {
+  width: 74px;
+  height: 74px;
+  filter: drop-shadow(0 4px 10px rgba(241, 196, 15, 0.35));
+}
+
+.reporte-titulos {
+  flex: 1;
+  min-width: 260px;
+}
+
+.reporte-titulo {
+  color: #ffffff;
+  font-size: clamp(1.15rem, 2.2vw, 1.6rem);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  margin: 0 0 4px;
+}
+
+.reporte-periodo {
+  color: #f1c40f;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  margin: 0 0 2px;
+}
+
+.reporte-subtitulo {
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 0.92rem;
+  margin: 0;
+}
+
+.reporte-banner .hero-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+/* ---- Banda de KPIs del reporte (5 tarjetas) ---- */
+
+.kpi-reporte-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 16px;
+  margin-bottom: 26px;
+}
+
+.kpi-reporte-card {
+  background: linear-gradient(160deg, #2d3436 0%, #232a2c 100%);
+  border-left: 5px solid #f1c40f;
+  border-radius: 14px;
+  padding: 18px 18px 16px;
+  color: #ffffff;
+  box-shadow: 0 10px 24px rgba(45, 52, 54, 0.28);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.kpi-reporte-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 16px 30px rgba(45, 52, 54, 0.38);
+}
+
+.kpi-reporte-label {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  color: #f1c40f;
+  margin-bottom: 4px;
+}
+
+.kpi-reporte-sub {
+  font-size: 0.74rem;
+  color: rgba(255, 255, 255, 0.66);
+  min-height: 2em;
+  margin-bottom: 8px;
+}
+
+.kpi-reporte-valor {
+  font-size: clamp(1.3rem, 2vw, 1.75rem);
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1.1;
+}
+
+@media (max-width: 1100px) {
+  .kpi-reporte-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (max-width: 720px) {
+  .kpi-reporte-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .reporte-banner {
+    padding: 22px 20px;
+  }
+}
+
+/* ---- Selector de sucursal junto a cada zona de carga ---- */
+
+.drop-zone-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sucursal-select {
+  width: 100%;
+  padding: 9px 12px;
+  border: 2px solid #dfdfe6;
+  border-radius: 10px;
+  background: #ffffff;
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #2d3436;
+  cursor: pointer;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.sucursal-select:focus {
+  outline: none;
+  border-color: #f1c40f;
+  box-shadow: 0 0 0 3px rgba(241, 196, 15, 0.22);
+}
+
+/* ---- Subtítulo dentro de los encabezados de gráfico ---- */
+
+.chart-sub {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #636e72;
+  letter-spacing: 0.02em;
 }

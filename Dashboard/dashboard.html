@@ -53,30 +53,37 @@
   </header>
 
   <div class="container">
-    <!-- HERO SECTION -->
-    <div class="dashboard-hero">
-      <div class="hero-content">
-        <div class="hero-badge"> Reporte Ejecutivo</div>
-        <h1 class="hero-title">Ventas, Compras y Stock</h1>
-        <p class="hero-subtitle" id="heroSubtitulo">Análisis de desempeño basado en tus archivos cargados</p>
-        <div class="hero-actions">
-          <button class="btn btn-primary" id="btnExportar">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-              <polyline points="7 10 12 15 17 10"></polyline>
-              <line x1="12" y1="15" x2="12" y2="3"></line>
-            </svg>
-            Exportar Dashboard a Excel
-          </button>
-          <button class="btn btn-secondary" id="btnImprimir">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <polyline points="6 9 6 2 18 2 18 9"></polyline>
-              <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
-              <rect x="6" y="14" width="12" height="8"></rect>
-            </svg>
-            Imprimir Reporte
-          </button>
-        </div>
+    <!-- BANNER DE REPORTE EJECUTIVO -->
+    <div class="reporte-banner">
+      <div class="reporte-logo">
+        <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M20 4L4 12V28L20 36L36 28V12L20 4Z" fill="#f1c40f" stroke="#1a1f21" stroke-width="2"/>
+          <path d="M20 14L10 19V29L20 34L30 29V19L20 14Z" fill="#2d3436"/>
+          <circle cx="20" cy="24" r="4" fill="#f1c40f"/>
+        </svg>
+      </div>
+      <div class="reporte-titulos">
+        <h1 class="reporte-titulo">REPORTE DE VENTAS, COMPRAS Y STOCK</h1>
+        <p class="reporte-periodo" id="reportePeriodo">CARGÁ TUS ARCHIVOS PARA VER EL PERÍODO</p>
+        <p class="reporte-subtitulo">Análisis de desempeño por sucursal</p>
+      </div>
+      <div class="hero-actions">
+        <button class="btn btn-primary" id="btnExportar">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          Exportar Dashboard a Excel
+        </button>
+        <button class="btn btn-secondary" id="btnImprimir">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="6 9 6 2 18 2 18 9"></polyline>
+            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+            <rect x="6" y="14" width="12" height="8"></rect>
+          </svg>
+          Imprimir Reporte
+        </button>
       </div>
     </div>
 
@@ -91,20 +98,28 @@
         El tipo de archivo se detecta automáticamente por sus columnas.
       </p>
       <div class="upload-grid">
-        <div class="drop-zone" data-tipo="ventas" role="button" tabindex="0">
-          <div class="drop-icon">🧾</div>
-          <div class="drop-title">Ventas</div>
-          <div class="drop-status">Arrastrá el archivo o hacé clic</div>
+        <div class="drop-zone-wrap">
+          <div class="drop-zone" data-tipo="ventas" role="button" tabindex="0">
+            <div class="drop-icon">🧾</div>
+            <div class="drop-title">Ventas</div>
+            <div class="drop-status">Arrastrá el archivo o hacé clic</div>
+          </div>
+          <select class="sucursal-select" id="sucursalVentas" title="Sucursal de este archivo"></select>
         </div>
-        <div class="drop-zone" data-tipo="movimientos" role="button" tabindex="0">
-          <div class="drop-icon">📦</div>
-          <div class="drop-title">Movimientos de Stock</div>
-          <div class="drop-status">Arrastrá el archivo o hacé clic</div>
+        <div class="drop-zone-wrap">
+          <div class="drop-zone" data-tipo="movimientos" role="button" tabindex="0">
+            <div class="drop-icon">📦</div>
+            <div class="drop-title">Movimientos de Stock</div>
+            <div class="drop-status">Arrastrá el archivo o hacé clic</div>
+          </div>
+          <select class="sucursal-select" id="sucursalMovimientos" title="Opcional: etiqueta general si no usás depósitos"></select>
         </div>
-        <div class="drop-zone" data-tipo="costos" role="button" tabindex="0">
-          <div class="drop-icon">🏷️</div>
-          <div class="drop-title">Precios de Costos</div>
-          <div class="drop-status">Arrastrá el archivo o hacé clic</div>
+        <div class="drop-zone-wrap">
+          <div class="drop-zone" data-tipo="costos" role="button" tabindex="0">
+            <div class="drop-icon">🏷️</div>
+            <div class="drop-title">Precios de Costos</div>
+            <div class="drop-status">Arrastrá el archivo o hacé clic</div>
+          </div>
         </div>
       </div>
       <input type="file" id="inputArchivoOculto" accept=".xlsx,.xls,.csv,.txt" multiple hidden>
@@ -129,6 +144,12 @@
       </div>
       <div class="filters">
         <div class="filter-group">
+          <label>Sucursal (Reporte)</label>
+          <select id="filterSucursalVentas">
+            <option value="todas">Ambas sucursales</option>
+          </select>
+        </div>
+        <div class="filter-group">
           <label>Período</label>
           <select id="filterPeriodo">
             <option value="todos">Todos los períodos</option>
@@ -151,7 +172,35 @@
       </div>
     </div>
 
-    <!-- KPIs -->
+    <!-- KPIs DEL REPORTE EJECUTIVO (como el dashboard de la administrativa) -->
+    <div class="kpi-reporte-grid" id="kpiReporteSection">
+      <div class="kpi-reporte-card">
+        <div class="kpi-reporte-label">LITROS VENDIDOS</div>
+        <div class="kpi-reporte-sub">Total ambas sucursales</div>
+        <div class="kpi-reporte-valor" id="krpLitros">—</div>
+      </div>
+      <div class="kpi-reporte-card">
+        <div class="kpi-reporte-label">VENTAS TOTALES</div>
+        <div class="kpi-reporte-sub" id="krpVentasSub">Facturación total ambas suc.</div>
+        <div class="kpi-reporte-valor" id="krpVentas">—</div>
+      </div>
+      <div class="kpi-reporte-card">
+        <div class="kpi-reporte-label">VARIACIÓN VS. <span id="krpAnioPrevio"></span></div>
+        <div class="kpi-reporte-sub" id="krpVariacionSub">Litros vendidos vs año anterior</div>
+        <div class="kpi-reporte-valor" id="krpVariacion">—</div>
+      </div>
+      <div class="kpi-reporte-card">
+        <div class="kpi-reporte-label">STOCK FINAL DEL PERÍODO</div>
+        <div class="kpi-reporte-sub">Stock total en ambas sucursales</div>
+        <div class="kpi-reporte-valor" id="krpStockFinal">—</div>
+      </div>
+      <div class="kpi-reporte-card">
+        <div class="kpi-reporte-label">COMPRAS REALIZADAS</div>
+        <div class="kpi-reporte-sub" id="krpComprasSub">— litros comprados</div>
+        <div class="kpi-reporte-valor" id="krpCompras">—</div>
+      </div>
+    </div>
+
     <div class="kpi-grid" id="kpiSection">
       <div class="kpi-card">
         <div class="kpi-icon">💰</div>
@@ -179,7 +228,70 @@
       </div>
     </div>
 
-    <!-- GRÁFICOS -->
+    <!-- REPORTE EJECUTIVO: LOS 6 GRÁFICOS PRINCIPALES -->
+    <div id="reporteSection">
+      <div class="charts-grid">
+        <div class="chart-card">
+          <div class="chart-header">
+            <h3>🛢️ Ventas en Litros <span class="chart-sub">Por sucursal</span></h3>
+          </div>
+          <div class="chart-container">
+            <canvas id="chartVentasLitrosSuc"></canvas>
+          </div>
+        </div>
+
+        <div class="chart-card">
+          <div class="chart-header">
+            <h3>⚖️ Comparativo Ventas en Litros <span class="chart-sub" id="subComparativoLitros">Año actual vs. anterior</span></h3>
+          </div>
+          <div class="chart-container">
+            <canvas id="chartComparativoLitros"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="charts-grid">
+        <div class="chart-card">
+          <div class="chart-header">
+            <h3>🚚 Litros Comprados <span class="chart-sub">Para ambas sucursales</span></h3>
+          </div>
+          <div class="chart-container">
+            <canvas id="chartComprasLitros"></canvas>
+          </div>
+        </div>
+
+        <div class="chart-card">
+          <div class="chart-header">
+            <h3>🔄 Flujo de Stock en Litros <span class="chart-sub">Ambas sucursales</span></h3>
+          </div>
+          <div class="chart-container">
+            <canvas id="chartFlujoStock"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="charts-grid">
+        <div class="chart-card">
+          <div class="chart-header">
+            <h3>🏆 Productos Más Vendidos en LTS <span class="chart-sub">Por sucursal</span></h3>
+          </div>
+          <div class="chart-container">
+            <canvas id="chartTopLitrosSuc"></canvas>
+          </div>
+        </div>
+
+        <div class="chart-card">
+          <div class="chart-header">
+            <h3>💵 Productos Más Vendidos en $ <span class="chart-sub">Entre ambas sucursales</span></h3>
+          </div>
+          <div class="chart-container">
+            <canvas id="chartTopDolares"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ANÁLISIS ADICIONAL -->
     <div id="graficosSection">
     <div class="charts-grid">
       <div class="chart-card large">
