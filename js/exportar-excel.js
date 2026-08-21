@@ -86,6 +86,22 @@
       const tx = '<c:tx><c:strRef><c:f>' + esc(g._refsNombre[si]) + '</c:f><c:strCache><c:ptCount val="1"/>' +
         '<c:pt idx="0"><c:v>' + esc(s.nombre || 'Serie ' + (si + 1)) + '</c:v></c:pt></c:strCache></c:strRef></c:tx>';
 
+      // Etiquetas con el valor sobre cada marca (estética del archivo de
+      // la contadora: los números siempre a la vista)
+      const dLbls = function(pos, fmt, porcentaje) {
+        return '<c:dLbls>' +
+          '<c:numFmt formatCode="' + fmt + '" sourceLinked="0"/>' +
+          '<c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr>' +
+          '<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="700" b="1"/></a:pPr>' +
+          '<a:endParaRPr lang="es-AR"/></a:p></c:txPr>' +
+          '<c:dLblPos val="' + pos + '"/>' +
+          '<c:showLegendKey val="0"/>' +
+          '<c:showVal val="' + (porcentaje ? '0' : '1') + '"/>' +
+          '<c:showCatName val="0"/><c:showSerName val="0"/>' +
+          '<c:showPercent val="' + (porcentaje ? '1' : '0') + '"/>' +
+          '<c:showBubbleSize val="0"/></c:dLbls>';
+      };
+
       if (tipo === 'pie') {
         const puntos = g.categorias.map((_, di) => {
           const cSector = PALETA[di % PALETA.length];
@@ -94,17 +110,20 @@
             '<a:ln w="19050"><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill></a:ln></c:spPr></c:dPt>';
         }).join('');
         return '<c:ser><c:idx val="' + si + '"/><c:order val="' + si + '"/>' + tx + puntos +
+          dLbls('bestFit', '0%', true) +
           catBlock() + valBlock + '</c:ser>';
       }
       if (tipo === 'line') {
+        const etiquetas = g.categorias && g.categorias.length <= 16 ? dLbls('t', '#,##0', false) : '';
         return '<c:ser><c:idx val="' + si + '"/><c:order val="' + si + '"/>' + tx +
           '<c:spPr><a:ln w="28575">' + relleno + '</a:ln></c:spPr>' +
           '<c:marker><c:symbol val="circle"/><c:size val="5"/><c:spPr>' + relleno + '</c:spPr></c:marker>' +
-          catBlock() + valBlock + '<c:smooth val="0"/></c:ser>';
+          etiquetas + catBlock() + valBlock + '<c:smooth val="0"/></c:ser>';
       }
       return '<c:ser><c:idx val="' + si + '"/><c:order val="' + si + '"/>' + tx +
         '<c:spPr>' + relleno + '<a:ln><a:noFill/></a:ln></c:spPr>' +
-        '<c:invertIfNegative val="0"/>' + catBlock() + valBlock + '</c:ser>';
+        '<c:invertIfNegative val="0"/>' + dLbls('outEnd', '#,##0', false) +
+        catBlock() + valBlock + '</c:ser>';
     }).join('');
 
     const titulo = g.titulo ? ('<c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr>' +
@@ -123,13 +142,20 @@
         ejes(axC, axV);
     }
 
+    // Leyenda: arriba para multi-serie (estilo contadora); en tortas
+    // siempre (nombran los sectores); fuera en single-serie de barras/líneas
+    const conLeyenda = tipo === 'pie' || series.length > 1;
+    const bloqueLeyenda = conLeyenda
+      ? '<c:legend><c:legendPos val="' + (tipo === 'pie' ? 'b' : 't') + '"/><c:overlay val="0"/></c:legend>'
+      : '';
+
     return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
       '<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" ' +
       'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" ' +
       'xmlns:r="' + NS_R + '"><c:roundedCorners val="0"/><c:chart>' + titulo +
       '<c:autoTitleDeleted val="0"/><c:plotArea><c:layout/>' + cuerpo + '<c:spPr>' +
       '<a:noFill/><a:ln><a:noFill/></a:ln></c:spPr></c:plotArea>' +
-      '<c:legend><c:legendPos val="b"/><c:overlay val="0"/></c:legend>' +
+      bloqueLeyenda +
       '<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart>' +
       '<c:spPr><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill>' +
       '<a:ln w="9525"><a:solidFill><a:srgbClr val="DFE6E9"/></a:solidFill></a:ln></c:spPr>' +
@@ -174,7 +200,22 @@
   // ---------- tablas dinámicas ----------
   function construirPivote(p, cacheId) {
     const claves = p.claves, encab = p.encabezados, regs = p.registros || [];
-    const iFila = claves.indexOf(p.campoFila);
+
+    // campoFila puede llegar como clave interna ('cliente') o nombre
+    // visible ('Cliente'): resolverlo siempre o el pivot sale con
+    // field x="-1", que Excel considera contenido inválido y repara.
+    const sinAcentos = v => String(v == null ? '' : v).trim().toLowerCase()
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    let iFila = claves.indexOf(p.campoFila);
+    if (iFila === -1) iFila = encab.indexOf(p.campoFila);
+    if (iFila === -1) {
+      const objetivo = sinAcentos(p.campoFila);
+      iFila = claves.findIndex(c => sinAcentos(c) === objetivo);
+      if (iFila === -1) iFila = encab.findIndex(c => sinAcentos(c) === objetivo);
+    }
+    if (iFila === -1 || !claves[iFila]) {
+      throw new Error('Tabla dinámica "' + p.nombre + '": no se encontró el campo "' + p.campoFila + '"');
+    }
 
     // Cualquier valor llega al caché como texto seguro y nunca vacío
     // (un <s v=""/> con el campo sin containsBlank invalida la parte)
@@ -186,8 +227,9 @@
 
     const unicos = [];
     const idxUnico = {};
+    const claveFila = claves[iFila];
     regs.forEach(r => {
-      const v = textoCelda(r[p.campoFila]);
+      const v = textoCelda(r[claveFila]);
       if (!(v in idxUnico)) { idxUnico[v] = unicos.length; unicos.push(v); }
     });
 
