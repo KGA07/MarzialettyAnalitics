@@ -17,6 +17,15 @@ let datosStock = [];
 let datosFiltrados = [];
 let charts = {};
 
+const IDS_SECCIONES = ['kpiSection', 'chartsSection', 'tableCard'];
+
+function mostrarSecciones() {
+  IDS_SECCIONES.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove('hidden');
+  });
+}
+
 const stockInput = document.getElementById('stockFile');
 if (stockInput) {
   stockInput.addEventListener('change', handleFile);
@@ -45,12 +54,32 @@ if (stockInput) {
   }
 }
 
+// F1: ofrecer recuperar lo cargado en una sesión anterior
+if (window.Persistencia) {
+  Persistencia.ofrecerRestauracion({
+    clave: 'stock',
+    descripcion: d => d.length.toLocaleString('es-AR') + ' movimientos de stock',
+    alRestaurar: filas => {
+      datosStock = filas;
+      datosFiltrados = [...datosStock];
+      cargarFiltros();
+      currentPage = 1;
+      mostrarSecciones();
+      setTimeout(actualizarTodo, 50);
+      showStatus('✅ Datos restaurados de tu sesión anterior.', 'success');
+    },
+    alVaciar: () => showStatus('Listo. Cargá un archivo de movimientos para empezar.', 'info')
+  });
+}
+
 function handleFile(e) {
   const file = e.target.files[0];
   if (!file) return;
   if (!libreriaLista('XLSX')) return;
   
   showStatus('<span class="loading"></span> Procesando archivo...', 'info');
+  mostrarSecciones();
+  window.skeleton(true, IDS_SECCIONES);
   
   const reader = new FileReader();
   reader.onload = function(evt) {
@@ -72,6 +101,8 @@ function handleFile(e) {
     } catch (err) {
       console.error('Error:', err);
       showStatus('❌ Error al procesar: ' + escapeHTML(err.message), 'error');
+    } finally {
+      window.skeleton(false, IDS_SECCIONES);
     }
   };
   reader.readAsArrayBuffer(file);
@@ -128,7 +159,10 @@ function procesarDatos(json) {
   ['kpiSection', 'filtersCard', 'chartsSection', 'tableCard'].forEach(id => {
     document.getElementById(id)?.classList.remove('hidden');
   });
-  
+
+  // F1: guardar para poder restaurar si se recarga la página
+  if (window.Persistencia) Persistencia.guardar('stock', datosStock);
+
   // Renderizar después de que el DOM esté visible
   setTimeout(() => {
     actualizarTodo();
@@ -211,17 +245,43 @@ function actualizarKPIs() {
 
 let currentPage = 1;
 const itemsPerPage = 100;
+let filasTabla = [];
+
+// Columnas de la tabla, alineadas con los <th> del HTML (para búsqueda/orden)
+const CAMPOS_TABLA_STOCK = [
+  { campo: 'codigo' },
+  { campo: 'descripcion' },
+  { campo: 'deposito' },
+  { campo: 'origen' },
+  { campo: 'tipoComp' },
+  { campo: 'nroComp' },
+  { campo: 'fecha' },
+  { campo: 'entrada' },
+  { campo: 'salida' },
+  { campo: 'saldo' }
+];
 
 function actualizarTabla() {
   const tbody = document.getElementById('tbodyStock');
   if (!tbody) return;
-  
-  const totalPages = Math.ceil(datosFiltrados.length / itemsPerPage);
+
+  // Tabla Pro: buscador + orden por columna (convive con la paginación)
+  if (window.TablaPro) {
+    const tablaEl = tbody.closest('table');
+    if (tablaEl) {
+      TablaPro.controles('stock', tablaEl, CAMPOS_TABLA_STOCK, () => { currentPage = 1; actualizarTabla(); });
+    }
+    filasTabla = TablaPro.filtrar('stock', datosFiltrados, CAMPOS_TABLA_STOCK);
+  } else {
+    filasTabla = datosFiltrados;
+  }
+
+  const totalPages = Math.ceil(filasTabla.length / itemsPerPage);
   if (currentPage > totalPages && totalPages > 0) currentPage = totalPages;
   if (currentPage < 1) currentPage = 1;
   
   const startIndex = (currentPage - 1) * itemsPerPage;
-  const pageData = datosFiltrados.slice(startIndex, startIndex + itemsPerPage);
+  const pageData = filasTabla.slice(startIndex, startIndex + itemsPerPage);
   
   const fragment = document.createDocumentFragment();
   
@@ -260,7 +320,7 @@ function renderPagination(totalPages, tbody) {
   
   paginationContainer.innerHTML = `
     <div style="font-size: 0.9rem; color: #636e72;">
-      Mostrando ${datosFiltrados.length === 0 ? 0 : ((currentPage - 1) * itemsPerPage) + 1} a ${Math.min(currentPage * itemsPerPage, datosFiltrados.length)} de ${datosFiltrados.length} registros
+      Mostrando ${filasTabla.length === 0 ? 0 : ((currentPage - 1) * itemsPerPage) + 1} a ${Math.min(currentPage * itemsPerPage, filasTabla.length)} de ${filasTabla.length} registros
     </div>
     <div style="display: flex; gap: 10px; align-items: center;">
       <button onclick="changePage(-1)" ${currentPage === 1 ? 'disabled' : ''} style="padding: 8px 15px; border-radius: 5px; cursor: pointer; border: 1px solid #ddd; background: ${currentPage === 1 ? '#eee' : '#fff'}; color: ${currentPage === 1 ? '#aaa' : TEMA_TXT()}; font-weight: 600;">Anterior</button>
@@ -480,41 +540,72 @@ window.exportarExcelDashboard = async function() {
   }
 };
 
+// PDF ejecutivo: texto real seleccionable, 1 página (js/informe-pdf.js)
 window.exportarPDF = function() {
-  if (!libreriaLista('html2pdf')) return;
-  const element = document.createElement('div');
-  
-  const kpis = document.getElementById('kpiSection').cloneNode(true);
-  kpis.style.display = 'grid';
-  element.appendChild(kpis);
-  
-  const chartsGrid = document.createElement('div');
-  chartsGrid.style.display = 'grid';
-  chartsGrid.style.gridTemplateColumns = 'repeat(2, 1fr)';
-  chartsGrid.style.gap = '20px';
-  chartsGrid.style.marginTop = '20px';
-  
-  // IDs reales de los gráficos renderizados en actualizarGraficos()
-  const chartIds = ['chartDepositos', 'chartEntradasSalidas', 'chartTopProductos', 'chartTiposComp'];
-  chartIds.forEach(id => {
-    const canvas = document.getElementById(id);
-    if (canvas) {
-      const img = document.createElement('img');
-      img.src = canvas.toDataURL('image/png');
-      img.style.width = '100%';
-      chartsGrid.appendChild(img);
-    }
+  if (!datosFiltrados.length) {
+    alert('No hay datos para exportar. Subí primero un archivo de movimientos de stock.');
+    return;
+  }
+  const fmt = n => (n || 0).toLocaleString('es-AR', { maximumFractionDigits: 2 });
+  const sum = k => datosFiltrados.reduce((a, r) => a + (r[k] || 0), 0);
+  const fechas = datosFiltrados.map(r => r.fecha).filter(Boolean).sort();
+
+  // Saldo final: último movimiento por código+depósito
+  const ultimos = {};
+  datosFiltrados.forEach(r => {
+    const k2 = r.codigo + '|' + r.deposito;
+    if (!ultimos[k2] || (r.fecha && r.fecha > (ultimos[k2].fecha || ''))) ultimos[k2] = r;
   });
-  element.appendChild(chartsGrid);
-  
-  const opt = {
-    margin: 10,
-    filename: 'Reporte_Stock.pdf',
-    image: { type: 'jpeg', quality: 0.98 },
-    html2canvas: { scale: 2 },
-    jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }
-  };
-  html2pdf().set(opt).from(element).save();
+  const saldoFinal = Object.values(ultimos).reduce((a, r) => a + (r.saldo || 0), 0);
+
+  // Top 5 productos movidos
+  const movPorProd = {};
+  datosFiltrados.forEach(d => {
+    const key = d.descripcion || 'Sin descripción';
+    movPorProd[key] = (movPorProd[key] || 0) + d.entrada + d.salida;
+  });
+  const topProd = Object.entries(movPorProd).sort((a, b) => b[1] - a[1]).slice(0, 5);
+
+  // hallazgos automáticos
+  const hallazgos = [];
+  const entradas = sum('entrada'), salidas = sum('salida');
+  if (entradas !== salidas) {
+    const neto = entradas - salidas;
+    hallazgos.push(`Neto del período: ${neto >= 0 ? '+' : ''}${fmt(neto)} u (${fmt(entradas)} entradas vs ${fmt(salidas)} salidas).`);
+  }
+  const porDep = agrupar(datosFiltrados, 'deposito', 'entrada', 'count');
+  if (porDep.labels.length) {
+    hallazgos.push(`El depósito ${porDep.labels[0]} concentró ${fmt(porDep.values[0])} movimientos.`);
+  }
+  // productos con saldo negativo
+  const negativos = new Set(Object.values(ultimos).filter(r => r.saldo < 0).map(r => r.descripcion));
+  if (negativos.size) {
+    hallazgos.push(`⚠ ${negativos.size} artículo(s) con saldo final negativo — revisar.`);
+  }
+
+  InformePDF.generar({
+    archivo: 'Stock_Ejecutivo.pdf',
+    titulo: 'Stock · Informe ejecutivo',
+    subtitulo: 'Movimientos por depósito',
+    datosHasta: fechas.length ? fechas[fechas.length - 1] : '',
+    kpis: [
+      { label: 'Saldo final', valor: fmt(saldoFinal) + ' u' },
+      { label: 'Entradas', valor: fmt(entradas) + ' u' },
+      { label: 'Salidas', valor: fmt(salidas) + ' u' },
+      { label: 'Movimientos', valor: String(datosFiltrados.length) },
+      { label: 'Depósitos', valor: String(new Set(datosFiltrados.map(r => r.deposito).filter(Boolean)).size) },
+      { label: 'Artículos únicos', valor: String(new Set(datosFiltrados.map(r => r.codigo)).size) }
+    ],
+    hallazgos,
+    tabla: {
+      titulo: 'Top 5 productos más movidos',
+      columnas: ['Producto', 'Unidades movidas'],
+      filas: topProd.map(p => [p[0], fmt(p[1]) + ' u'])
+    }
+  }).catch(err => {
+    console.error(err);
+    alert('No se pudo generar el PDF: ' + err.message);
+  });
 };
 // Re-render al cambiar el tema claro/oscuro
 window.addEventListener('tema-cambiado', () => { if (typeof actualizarTodo === 'function') actualizarTodo(); });

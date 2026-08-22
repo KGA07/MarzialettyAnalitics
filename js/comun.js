@@ -1,12 +1,64 @@
 // ============================================
 // COMUN.JS - UTILIDADES COMPARTIDAS DEL PORTAL
-// Marzialetty Analitic v2.2
+// Marzialetty Analitic
 // Cargar SIEMPRE antes del JS de cada módulo.
 // ============================================
 
 'use strict';
 
 (function () {
+
+  // ============================================
+  // IDENTIDAD DE BUILD (la usa el export, el PDF y el chip visual)
+  // ============================================
+  window.MA_VERSION = '3.3';
+  window.MA_BUILD = 'ago 2026';
+
+  // Chip discreto de versión en pantalla (no se imprime).
+  // Guard de entorno: en Node/headless puede haber un document parcial.
+  function chipVersion() {
+    if (typeof document === 'undefined') return;
+    if (typeof document.createElement !== 'function' || !document.body) return;
+    if (document.getElementById('maChipVersion')) return;
+    const chip = document.createElement('div');
+    chip.id = 'maChipVersion';
+    chip.className = 'ma-chip-version';
+    chip.textContent = 'v' + window.MA_VERSION + ' · ' + window.MA_BUILD;
+    document.body.appendChild(chip);
+  }
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', chipVersion);
+    } else {
+      chipVersion();
+    }
+  }
+
+  // ============================================
+  // SKELETONS: estados de carga mientras se procesa un archivo.
+  // window.skeleton(mostrar, ['kpiSection','chartsSection'])
+  // ============================================
+  window.skeleton = function (mostrar, ids) {
+    (ids || []).forEach(id => {
+      const cont = document.getElementById(id);
+      if (!cont) return;
+      let skl = cont.querySelector('.ma-skl-wrap');
+      if (mostrar) {
+        if (skl) return;
+        skl = document.createElement('div');
+        skl.className = 'ma-skl-wrap';
+        skl.innerHTML =
+          '<div class="ma-skl fila">' +
+          '<div class="ma-skl caja"></div><div class="ma-skl caja"></div>' +
+          '<div class="ma-skl caja"></div><div class="ma-skl caja"></div></div>' +
+          '<div class="ma-skl fila ancha"><div class="ma-skl bloque"></div></div>';
+        cont.appendChild(skl);
+      } else if (skl) {
+        skl.remove();
+      }
+    });
+  };
+
 
   // --------------------------------------------
   // MENÚ MÓVIL (funciona en todas las páginas)

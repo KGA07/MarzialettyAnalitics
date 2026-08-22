@@ -412,55 +412,99 @@ function escapar(s) {
 
 function setupAcciones() {
   const btnExportar = document.getElementById('btnExportar');
+  const btnConsolidado = document.getElementById('btnExportarConsolidado');
   const btnImprimir = document.getElementById('btnImprimir');
   const btnPDF = document.getElementById('btnPDF');
 
-  if (btnExportar) btnExportar.addEventListener('click', exportarAExcel);
+  if (btnExportar) btnExportar.addEventListener('click', () => exportarAExcel());
+  if (btnConsolidado) btnConsolidado.addEventListener('click', () => exportarAExcel({ consolidado: true }));
   if (btnImprimir) btnImprimir.addEventListener('click', () => window.print());
   if (btnPDF) btnPDF.addEventListener('click', exportarPDF);
 }
 
 // ============================================
-// U2: EXPORTAR PDF DEL REPORTE EJECUTIVO
-// Genera el PDF con banner, KPIs, gráficos, clientes,
-// comparador y tabla — ocultando las zonas de carga.
+// U2: EXPORTAR PDF EJECUTIVO (texto real, 1 página)
+// js/informe-pdf.js genera el PDF con jsPDF; acá solo armamos
+// los KPIs, hallazgos y la tabla a partir del modelo actual.
 // ============================================
 
 async function exportarPDF() {
-  const btn = document.getElementById('btnPDF');
-  const textoOriginal = btn ? btn.innerHTML : '';
-  if (typeof html2pdf === 'undefined') {
-    alert('El generador de PDF no está disponible (revisá tu conexión a internet).');
+  const m = DashboardState.modelo;
+  if (!m || !m.kpis || !m.kpis.registrosVentas) {
+    alert('No hay datos para exportar. Cargá primero tus archivos.');
     return;
   }
-
-  // Zonas operativas que no forman parte del reporte impreso
-  const ocultas = ['#uploadCard', '.filters-card', '#bannerDemo', '#alertasDatos', '#seccionComparador .comparador-controles']
-    .map(sel => document.querySelector(sel))
-    .filter(Boolean);
-  const estadosPrevios = ocultas.map(el => el.style.display);
-  ocultas.forEach(el => { el.style.display = 'none'; });
-
+  const btn = document.getElementById('btnPDF');
+  const textoOriginal = btn ? btn.innerHTML : '';
   if (btn) {
     btn.disabled = true;
     btn.innerHTML = '⏳ Generando PDF...';
   }
 
-  const contenedor = document.querySelector('.container');
+  const fmt$ = n => '$' + (n || 0).toLocaleString('es-AR', { maximumFractionDigits: 0 });
+  const k = m.kpis;
+  const evo = m.charts.evolucion;
+  const fa = m.filtrosAplicados;
+
+  // hallazgos automáticos
+  const hallazgos = [];
+  if (evo && evo.labels.length > 1) {
+    let iMax = 0, iMin = 0;
+    evo.datos.forEach((v, i) => {
+      if (v > evo.datos[iMax]) iMax = i;
+      if (v < evo.datos[iMin]) iMin = i;
+    });
+    hallazgos.push(`El mes más fuerte fue ${evo.labels[iMax]} con ${fmt$(evo.datos[iMax])}.`);
+    if (evo.datos[iMin] !== evo.datos[iMax]) {
+      hallazgos.push(`El más flojo fue ${evo.labels[iMin]} con ${fmt$(evo.datos[iMin])}.`);
+    }
+  }
+  const porClas = m.charts.porClasificacion;
+  if (porClas && porClas.labels.length) {
+    let iLid = 0;
+    porClas.datos.forEach((v, i) => { if (v > porClas.datos[iLid]) iLid = i; });
+    hallazgos.push(`La clasificación líder es "${porClas.labels[iLid]}" con ${fmt$(porClas.datos[iLid])}.`);
+  }
+  if (m.tabla && m.tabla.length) {
+    hallazgos.push(`El producto top es "${String(m.tabla[0].producto).substring(0, 40)}" (${fmt$(m.tabla[0].facturacion)}).`);
+  }
+  if (k.margenPct == null) {
+    hallazgos.push('Sin archivo de costos cargado: el margen no puede calcularse.');
+  }
+  if (k.unidadesEntrada || k.unidadesSalida) {
+    const neto = (k.unidadesEntrada || 0) - (k.unidadesSalida || 0);
+    hallazgos.push(`Movimiento neto de stock: ${neto >= 0 ? '+' : ''}${neto.toLocaleString('es-AR')} u.`);
+  }
+
   try {
-    await html2pdf().set({
-      margin: [8, 8, 10, 8],
-      filename: 'Reporte_Marzialetty_' + new Date().toISOString().slice(0, 10) + '.pdf',
-      image: { type: 'jpeg', quality: 0.95 },
-      html2canvas: { scale: 2, useCORS: true, backgroundColor: null },
-      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-      pagebreak: { avoid: ['.chart-card', '.kpi-reporte-grid', '.card'] }
-    }).from(contenedor).save();
+    await InformePDF.generar({
+      archivo: 'Dashboard_Ejecutivo_' + new Date().toISOString().slice(0, 10) + '.pdf',
+      titulo: 'Dashboard · Informe ejecutivo',
+      subtitulo: 'Ventas, compras y stock' +
+        (fa ? ' · ' + (fa.mes === 'todos' ? 'todos los períodos' : fa.mes) : ''),
+      kpis: [
+        { label: 'Ventas', valor: fmt$(k.ventas) },
+        { label: 'Litros vendidos', valor: (k.litrosVendidos || 0).toLocaleString('es-AR', { maximumFractionDigits: 0 }) + ' L' },
+        { label: 'Unidades vendidas', valor: (k.unidadesVendidas || 0).toLocaleString('es-AR', { maximumFractionDigits: 0 }) + ' u' },
+        { label: 'Margen', valor: k.margenPct != null ? k.margenPct.toFixed(1) + '%' : '-' },
+        { label: 'Stock valorizado', valor: fmt$(k.stockValorizado) },
+        { label: 'Registros de venta', valor: String(k.registrosVentas) }
+      ],
+      hallazgos,
+      tabla: {
+        titulo: 'Top 5 productos por facturación',
+        columnas: ['Producto', 'Facturación', '% del total'],
+        filas: (m.tabla || []).slice(0, 5).map(t => [
+          String(t.producto).substring(0, 45),
+          fmt$(t.facturacion),
+          (t.porcentaje || 0).toFixed(1) + '%'
+        ])
+      }
+    });
   } catch (error) {
     console.error('Error generando PDF:', error);
     alert('No se pudo generar el PDF: ' + error.message);
   } finally {
-    ocultas.forEach((el, i) => { el.style.display = estadosPrevios[i]; });
     if (btn) {
       btn.disabled = false;
       btn.innerHTML = textoOriginal;
@@ -539,14 +583,17 @@ function agregarTabla(ws, nombre, filaInicio, columnas, filas, formatos) {
 
 let wb_actual = null;
 
-async function exportarAExcel() {
+async function exportarAExcel(opts) {
+  opts = opts || {};
   const m = DashboardState.modelo;
   if (!m) return;
-  const btn = document.getElementById('btnExportar');
+  const btn = document.getElementById(opts.consolidado ? 'btnExportarConsolidado' : 'btnExportar');
   const textoOriginal = btn ? btn.innerHTML : '';
   if (btn) {
     btn.disabled = true;
-    btn.innerHTML = '⏳ Generando Excel con gráficos...';
+    btn.innerHTML = opts.consolidado
+      ? '⏳ Generando Excel consolidado...'
+      : '⏳ Generando Excel con gráficos...';
   }
   try {
     if (typeof ExcelJS === 'undefined') {
@@ -646,6 +693,86 @@ async function exportarAExcel() {
       }
     }
 
+    // E1: export consolidado — agrega los datos crudos de las otras secciones
+    // (solo las que tienen datos guardados) como hojas adicionales.
+    let hojasExtra = null;
+    let seccionesIncluidas = [];
+    if (opts.consolidado && window.Persistencia) {
+      hojasExtra = [];
+      try {
+        const [dv, ds, dc] = await Promise.all([
+          Persistencia.leer('ventas'),
+          Persistencia.leer('stock'),
+          Persistencia.leer('costos')
+        ]);
+        if (dv && Array.isArray(dv.v) && dv.v.length) {
+          hojasExtra.push({
+            nombre: 'Ventas',
+            filas: dv.v,
+            columnas: [
+              { header: 'Código', key: 'codigo' },
+              { header: 'Descripción', key: 'descripcion' },
+              { header: 'Cantidad', key: 'cantidad' },
+              { header: 'Litros', key: 'litros' },
+              { header: 'Total ($)', key: 'total' },
+              { header: 'Cliente', key: 'cliente' },
+              { header: 'Clasificación', key: 'clasificacion' },
+              { header: 'Fecha', key: 'fecha' },
+              { header: 'Tipo', key: 'tipo' }
+            ]
+          });
+          seccionesIncluidas.push('Ventas');
+        }
+        if (ds && Array.isArray(ds.v) && ds.v.length) {
+          hojasExtra.push({
+            nombre: 'Control de Stock',
+            filas: ds.v,
+            columnas: [
+              { header: 'Código', key: 'codigo' },
+              { header: 'Descripción', key: 'descripcion' },
+              { header: 'Depósito', key: 'deposito' },
+              { header: 'Origen', key: 'origen' },
+              { header: 'Tipo Comp.', key: 'tipoComp' },
+              { header: 'Nro Comp.', key: 'nroComp' },
+              { header: 'Fecha', key: 'fecha' },
+              { header: 'Entrada', key: 'entrada' },
+              { header: 'Salida', key: 'salida' },
+              { header: 'Saldo', key: 'saldo' }
+            ]
+          });
+          seccionesIncluidas.push('Stock');
+        }
+        if (dc && dc.c && Object.keys(dc.c).length) {
+          const costosFilas = Object.entries(dc.c)
+            .map(([codigo, precio]) => ({ codigo, precio }));
+          hojasExtra.push({
+            nombre: 'Costos Cargados',
+            filas: costosFilas,
+            columnas: [
+              { header: 'Código', key: 'codigo' },
+              { header: 'Precio Costo Unit.', key: 'precio' }
+            ]
+          });
+          seccionesIncluidas.push('Costos');
+        }
+      } catch (err) {
+        console.warn('Consolidado: no se pudieron leer las otras secciones:', err);
+      }
+    }
+
+    // E4: sello de versión/fecha en la hoja Indicadores (todos los exports)
+    const indicadoresBase = [
+      { k: 'Ventas ($)', v: Math.round((m.kpis.ventas || 0) * 100) / 100 },
+      { k: 'Litros vendidos', v: Math.round((m.kpis.litrosVendidos || 0) * 100) / 100 },
+      { k: 'Registros de venta', v: m.kpis.registrosVentas || 0 }
+    ];
+    if (opts.consolidado) {
+      indicadoresBase.push({
+        k: 'Secciones incluidas',
+        v: seccionesIncluidas.length ? seccionesIncluidas.join(', ') : 'solo Dashboard'
+      });
+    }
+
     const blob = await ExcelNativo.generar(wb_actual, {
       graficos,
       pivotes: [{
@@ -658,13 +785,16 @@ async function exportarAExcel() {
           { header: 'Unidades', clave: 'unidades', func: 'sum' }
         ]
       }],
+      hojasExtra,
+      indicadores: indicadoresBase,
       tipoSalida: 'blob'
     });
 
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'Dashboard_Marzialetty_' + new Date().toISOString().split('T')[0] + '.xlsx';
+    a.download = (opts.consolidado ? 'Consolidado_Marzialetty_' : 'Dashboard_Marzialetty_') +
+      new Date().toISOString().split('T')[0] + '.xlsx';
     document.body.appendChild(a);
     a.click();
     a.remove();

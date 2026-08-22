@@ -869,3 +869,230 @@ input:focus-visible,
   color: #66727a;
   border: 1px solid #cfd7db;
 }
+
+/* ============================================
+   MEJORAS v3.3 - persistencia / tablas pro /
+   skeletons / impresión / accesibilidad
+   ============================================ */
+
+/* ---------- Banner de restauración de datos ---------- */
+.ma-banner-restore {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: linear-gradient(135deg, rgba(241, 196, 15, 0.14), rgba(241, 196, 15, 0.05));
+  border: 1px solid rgba(241, 196, 15, 0.45);
+  border-radius: 10px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+}
+
+.ma-banner-restore .ma-br-texto {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ma-banner-restore .ma-br-texto strong {
+  color: #2d3436;
+  font-size: 0.95em;
+}
+
+.ma-banner-restore .ma-br-texto span {
+  color: #636e72;
+  font-size: 0.82em;
+}
+
+.ma-banner-restore .ma-br-botones {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+[data-theme="dark"] .ma-banner-restore .ma-br-texto strong { color: #f5f7f8; }
+[data-theme="dark"] .ma-banner-restore .ma-br-texto span { color: #a7b4b9; }
+[data-theme="dark"] .ma-banner-restore {
+  background: linear-gradient(135deg, rgba(241, 196, 15, 0.10), rgba(241, 196, 15, 0.03));
+  border-color: rgba(241, 196, 15, 0.30);
+}
+
+/* ---------- Punto "con datos" en el menú ---------- */
+.nav-link { position: relative; }
+
+.ma-dot {
+  position: absolute;
+  top: 6px;
+  right: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #00b894;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85);
+}
+
+[data-theme="dark"] .ma-dot {
+  box-shadow: 0 0 0 2px #20282c;
+}
+
+/* ---------- Chip de versión ---------- */
+.ma-chip-version {
+  position: fixed;
+  left: 10px;
+  bottom: 8px;
+  z-index: 40;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  color: #9aa7ad;
+  background: transparent;
+  pointer-events: none;
+  user-select: none;
+}
+
+[data-theme="dark"] .ma-chip-version { color: #5d6d74; }
+
+/* ---------- Controles de Tabla Pro ---------- */
+.ma-tabla-controles {
+  margin-bottom: 10px;
+}
+
+.ma-tabla-buscar {
+  width: 100%;
+  max-width: 320px;
+  padding: 9px 14px;
+  border-radius: 8px;
+  border: 1px solid #cfd7db;
+  font-size: 0.9em;
+  font-family: inherit;
+  background: #fff;
+  color: #2d3436;
+}
+
+[data-theme="dark"] .ma-tabla-buscar {
+  background: #1b2226;
+  border-color: #39454b;
+  color: #dfe6e9;
+}
+
+th.ma-sort-asc::after,
+th.ma-sort-desc::after {
+  content: ' ▲';
+  font-size: 0.75em;
+  opacity: 0.85;
+}
+
+th.ma-sort-desc::after { content: ' ▼'; }
+
+/* ---------- Skeletons ---------- */
+@keyframes ma-skl-pulso {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+.ma-skl-wrap {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  border-radius: inherit;
+  overflow: hidden;
+}
+
+.card, .kpi-section, .charts-section { position: relative; }
+
+.ma-skl.fila {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+}
+
+.ma-skl.fila.ancha { grid-template-columns: 1fr; }
+
+.ma-skl.caja,
+.ma-skl.bloque {
+  border-radius: 10px;
+  min-height: 84px;
+  background: linear-gradient(100deg, rgba(45,52,54,0.07) 30%, rgba(45,52,54,0.13) 50%, rgba(45,52,54,0.07) 70%);
+  background-size: 200% 100%;
+  animation: ma-skl-onda 1.3s ease-in-out infinite;
+}
+
+.ma-skl.bloque { min-height: 220px; }
+
+@keyframes ma-skl-onda {
+  to { background-position: -200% 0; }
+}
+
+[data-theme="dark"] .ma-skl.caja,
+[data-theme="dark"] .ma-skl.bloque {
+  background: linear-gradient(100deg, rgba(255,255,255,0.05) 30%, rgba(255,255,255,0.11) 50%, rgba(255,255,255,0.05) 70%);
+  background-size: 200% 100%;
+}
+
+/* ---------- Accesibilidad ---------- */
+:focus-visible {
+  outline: 3px solid #0984e3;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---------- Modo impresión ---------- */
+@media print {
+  .main-header,
+  .mobile-menu-btn,
+  .main-nav,
+  .upload-card,
+  .upload-box,
+  .filters-card,
+  .filter-group,
+  #chatToggle,
+  #chatContainer,
+  .chat-chips,
+  .hero-actions,
+  .btn,
+  button,
+  .pagination-container,
+  #paginationContainer,
+  .ma-banner-restore,
+  .ma-chip-version,
+  .ma-tabla-controles,
+  footer,
+  .dashboard-footer {
+    display: none !important;
+  }
+
+  body {
+    background: #fff !important;
+    color: #111 !important;
+    font-size: 11pt;
+  }
+
+  .card, .kpi-card, .chart-card, canvas {
+    box-shadow: none !important;
+    border: 1px solid #ddd !important;
+    break-inside: avoid;
+  }
+
+  .table-wrapper {
+    max-height: none !important;
+    overflow: visible !important;
+    border: none !important;
+  }
+
+  table { font-size: 9pt; }
+  a[href]::after { content: ''; }
+}

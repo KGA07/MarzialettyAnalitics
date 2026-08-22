@@ -425,7 +425,13 @@
     if (plan.indicadores && plan.indicadores.length) {
       const pathInd = await crearHoja('Indicadores');
       const filasInd = ['<row r="1">' + celdaTexto('A1', 'INDICADORES') + '</row>'];
-      plan.indicadores.forEach((ind, i) => {
+      // Sello de build: siempre al pie de la hoja
+      const inds = plan.indicadores.concat([
+        { k: 'Generado', v: new Date().toLocaleString('es-AR') },
+        { k: 'Versión', v: 'Marzialetty Analitic v' + (window.MA_VERSION || '?') +
+          ((window.MA_BUILD) ? ' (' + window.MA_BUILD + ')' : '') }
+      ]);
+      inds.forEach((ind, i) => {
         const r = i + 3;
         const celdaValor = typeof ind.v === 'number' && isFinite(ind.v)
           ? celdaNum('B' + r, ind.v)
@@ -433,6 +439,33 @@
         filasInd.push('<row r="' + r + '">' + celdaTexto('A' + r, ind.k) + celdaValor + '</row>');
       });
       zip.file(pathInd, xmlHoja(filasInd.join('')));
+    }
+
+    // --- HOJAS EXTRA (export consolidado: datos crudos por sección) ---
+    if (Array.isArray(plan.hojasExtra)) {
+      for (const hx of plan.hojasExtra) {
+        if (!hx || !hx.nombre || !hx.filas || !hx.filas.length) continue;
+        const pathX = await crearHoja(hx.nombre);
+        const cols = hx.columnas || [];
+        let filaC = 1;
+        let cab = '';
+        cols.forEach((c, i) => { cab += celdaTexto(colLetra(i) + filaC, c.header); });
+        const filasX = ['<row r="' + filaC + '">' + cab + '</row>'];
+        filaC++;
+        for (const d of hx.filas.slice(0, 100000)) {
+          let cs = '';
+          cols.forEach((c, i) => {
+            const v = typeof c.texto === 'function' ? c.texto(d) : d[c.key];
+            if (v == null || v === '') return;
+            if (typeof v === 'number' && isFinite(v)) cs += celdaNum(colLetra(i) + filaC, v);
+            else cs += celdaTexto(colLetra(i) + filaC, String(v));
+          });
+          filasX.push('<row r="' + filaC + '">' + cs + '</row>');
+          filaC++;
+          if (filaC > 1048570) break;
+        }
+        zip.file(pathX, xmlHoja(filasX.join('')));
+      }
     }
 
     // --- HOJA DE DATOS DE GRÁFICOS ---

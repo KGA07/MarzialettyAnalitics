@@ -42,13 +42,42 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
   }
+
+  // F1: ofrecer recuperar lo cargado en una sesión anterior
+  if (window.Persistencia) {
+    Persistencia.ofrecerRestauracion({
+      clave: 'ventas',
+      descripcion: d => d.length.toLocaleString('es-AR') + ' registros de ventas',
+      alRestaurar: filas => {
+        datosOriginales = filas;
+        datosFiltrados = [...datosOriginales];
+        cargarFiltros();
+        currentPage = 1;
+        actualizarTodo();
+        mostrarSecciones();
+        showStatus('✅ Datos restaurados de tu sesión anterior.', 'success');
+      },
+      alVaciar: () => showStatus('Listo. Cargá un archivo de ventas para empezar.', 'info')
+    });
+  }
 });
+
+const IDS_SECCIONES = ['kpiSection', 'chartsSection', 'tableCard'];
+
+function mostrarSecciones() {
+  IDS_SECCIONES.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove('hidden');
+  });
+}
 
 function handleFile(e) {
   const file = e.target.files[0];
   if (!file) return;
   if (!libreriaLista('XLSX')) return;
   showStatus('<span class="loading"></span> Procesando archivo...', 'info');
+  mostrarSecciones();
+  window.skeleton(true, IDS_SECCIONES);
   const reader = new FileReader();
   reader.onload = function(evt) {
     try {
@@ -69,6 +98,8 @@ function handleFile(e) {
       if (ok) showStatus(`✅ Archivo cargado exitosamente: ${json.length} registros procesados`, 'success');
     } catch (err) {
       showStatus('❌ Error al procesar el archivo: Asegúrese de que el formato sea correcto. ' + escapeHTML(err.message), 'error');
+    } finally {
+      window.skeleton(false, IDS_SECCIONES);
     }
   };
   reader.readAsArrayBuffer(file);
@@ -102,6 +133,9 @@ function procesarDatos(json) {
   if (chartsSection) chartsSection.classList.remove('hidden');
   const tableCard = document.getElementById('tableCard');
   if (tableCard) tableCard.classList.remove('hidden');
+
+  // F1: guardar para poder restaurar si se recarga la página
+  if (window.Persistencia) Persistencia.guardar('ventas', datosOriginales);
   return true;
 }
 
@@ -182,17 +216,43 @@ function actualizarKPIs() {
 
 let currentPage = 1;
 const itemsPerPage = 100;
+let filasTabla = [];
+
+// Columnas de la tabla, alineadas con los <th> del HTML (para búsqueda/orden)
+const CAMPOS_TABLA = [
+  { campo: 'codigo' },
+  { campo: 'descripcion' },
+  { campo: 'descAdicional' },
+  { campo: 'cantidad' },
+  { campo: 'litros' },
+  { campo: 'total' },
+  { campo: 'cliente' },
+  { campo: 'clasificacion' },
+  { campo: 'fecha' },
+  { campo: 'tipo' }
+];
 
 function actualizarTabla() {
   const tbody = document.getElementById('tbodyDatos');
   if (!tbody) return;
-  
-  const totalPages = Math.ceil(datosFiltrados.length / itemsPerPage);
+
+  // Tabla Pro: buscador + orden por columna (convive con la paginación)
+  if (window.TablaPro) {
+    const tablaEl = tbody.closest('table');
+    if (tablaEl) {
+      TablaPro.controles('ventas', tablaEl, CAMPOS_TABLA, () => { currentPage = 1; actualizarTabla(); });
+    }
+    filasTabla = TablaPro.filtrar('ventas', datosFiltrados, CAMPOS_TABLA);
+  } else {
+    filasTabla = datosFiltrados;
+  }
+
+  const totalPages = Math.ceil(filasTabla.length / itemsPerPage);
   if (currentPage > totalPages && totalPages > 0) currentPage = totalPages;
   if (currentPage < 1) currentPage = 1;
   
   const startIndex = (currentPage - 1) * itemsPerPage;
-  const pageData = datosFiltrados.slice(startIndex, startIndex + itemsPerPage);
+  const pageData = filasTabla.slice(startIndex, startIndex + itemsPerPage);
   
   const fragment = document.createDocumentFragment();
   
@@ -230,7 +290,7 @@ function renderPagination(totalPages, tbody) {
   
   paginationContainer.innerHTML = `
     <div style="font-size: 0.9rem; color: #636e72;">
-      Mostrando ${datosFiltrados.length === 0 ? 0 : ((currentPage - 1) * itemsPerPage) + 1} a ${Math.min(currentPage * itemsPerPage, datosFiltrados.length)} de ${datosFiltrados.length} registros
+      Mostrando ${filasTabla.length === 0 ? 0 : ((currentPage - 1) * itemsPerPage) + 1} a ${Math.min(currentPage * itemsPerPage, filasTabla.length)} de ${filasTabla.length} registros
     </div>
     <div style="display: flex; gap: 10px; align-items: center;">
       <button onclick="changePage(-1)" ${currentPage === 1 ? 'disabled' : ''} style="padding: 8px 15px; border-radius: 5px; cursor: pointer; border: 1px solid #ddd; background: ${currentPage === 1 ? '#eee' : '#fff'}; color: ${currentPage === 1 ? '#aaa' : TEMA_TXT()}; font-weight: 600;">Anterior</button>
@@ -442,43 +502,68 @@ window.exportarExcelDashboard = async function() {
   }
 };
 
+// PDF ejecutivo: texto real seleccionable, 1 página (js/informe-pdf.js)
 window.exportarPDF = function() {
-  if (!libreriaLista('html2pdf')) return;
-  const element = document.createElement('div');
-  
-  // Clonar KPIs
-  const kpis = document.getElementById('kpiSection').cloneNode(true);
-  kpis.style.display = 'grid';
-  element.appendChild(kpis);
-  
-  // Clonar Gráficos (necesitamos las imágenes ya que los canvas no se clonan bien con HTML2PDF sin configuración extra)
-  const chartsGrid = document.createElement('div');
-  chartsGrid.style.display = 'grid';
-  chartsGrid.style.gridTemplateColumns = 'repeat(2, 1fr)';
-  chartsGrid.style.gap = '20px';
-  chartsGrid.style.marginTop = '20px';
-  
-  const chartIds = ['chartClasificacion', 'chartVentas', 'chartClientes', 'chartFechas', 'chartProductos', 'chartTipos'];
-  chartIds.forEach(id => {
-    const canvas = document.getElementById(id);
-    if (canvas) {
-      const img = document.createElement('img');
-      img.src = canvas.toDataURL('image/png');
-      img.style.width = '100%';
-      chartsGrid.appendChild(img);
-    }
+  if (!datosFiltrados.length) {
+    alert('No hay datos para exportar. Subí primero un archivo de ventas.');
+    return;
+  }
+  const fmt = n => (n || 0).toLocaleString('es-AR', { maximumFractionDigits: 2 });
+  const sum = k => datosFiltrados.reduce((a, r) => a + (r[k] || 0), 0);
+  const totalVentas = sum('total');
+  const fechas = datosFiltrados.map(r => r.fecha).filter(Boolean).sort();
+  const topClientes = agrupar(datosFiltrados, 'cliente', 'litros', 5);
+  const topProductos = agrupar(datosFiltrados, 'descripcion', 'total', 5);
+
+  // hallazgos automáticos
+  const hallazgos = [];
+  const porClas = agrupar(datosFiltrados, 'clasificacion', 'litros');
+  if (porClas.labels.length) {
+    hallazgos.push(`La clasificación líder es "${porClas.labels[0]}" con ${fmt(porClas.values[0])} L vendidos.`);
+  }
+  const mapMes = {};
+  datosFiltrados.forEach(r => {
+    const m = String(r.fecha || '').slice(0, 7);
+    if (m) mapMes[m] = (mapMes[m] || 0) + r.total;
   });
-  element.appendChild(chartsGrid);
-  
-  const opt = {
-    margin: 10,
-    filename: 'Reporte_Ventas.pdf',
-    image: { type: 'jpeg', quality: 0.98 },
-    html2canvas: { scale: 2 },
-    jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }
-  };
-  
-  html2pdf().set(opt).from(element).save();
+  const meses = Object.entries(mapMes).sort();
+  if (meses.length > 1) {
+    const top = meses.reduce((a, b) => (b[1] > a[1] ? b : a));
+    hallazgos.push(`El mes más fuerte fue ${top[0]} con $${fmt(top[1])}.`);
+    const primero = meses[0], ultimo = meses[meses.length - 1];
+    if (primero[1]) {
+      const varPct = ((ultimo[1] - primero[1]) / Math.abs(primero[1])) * 100;
+      hallazgos.push(`Variación ${primero[0]} → ${ultimo[0]}: ${varPct >= 0 ? '+' : ''}${varPct.toFixed(1)}%.`);
+    }
+  }
+  if (topClientes.labels.length) {
+    const pctCli = sum('litros') ? (topClientes.values[0] / sum('litros')) * 100 : 0;
+    hallazgos.push(`"${topClientes.labels[0]}" concentra el ${pctCli.toFixed(1)}% de los litros.`);
+  }
+
+  InformePDF.generar({
+    archivo: 'Ventas_Ejecutivo.pdf',
+    titulo: 'Ventas · Informe ejecutivo',
+    subtitulo: 'Sucursales Las Heras y Pico Truncado',
+    datosHasta: fechas.length ? fechas[fechas.length - 1] : '',
+    kpis: [
+      { label: 'Ventas totales', valor: '$' + fmt(totalVentas) },
+      { label: 'Litros totales', valor: fmt(sum('litros')) + ' L' },
+      { label: 'Ticket promedio', valor: '$' + fmt(datosFiltrados.length ? totalVentas / datosFiltrados.length : 0) },
+      { label: 'Clientes únicos', valor: String(new Set(datosFiltrados.map(r => r.cliente)).size) },
+      { label: 'Productos únicos', valor: String(new Set(datosFiltrados.map(r => r.codigo)).size) },
+      { label: 'Registros', valor: String(datosFiltrados.length) }
+    ],
+    hallazgos,
+    tabla: {
+      titulo: 'Top 5 clientes por litros',
+      columnas: ['Cliente', 'Litros'],
+      filas: topClientes.labels.map((l, i) => [l, fmt(topClientes.values[i]) + ' L'])
+    }
+  }).catch(err => {
+    console.error(err);
+    alert('No se pudo generar el PDF: ' + err.message);
+  });
 };
 // Re-render al cambiar el tema claro/oscuro
 window.addEventListener('tema-cambiado', () => { if (typeof actualizarTodo === 'function') actualizarTodo(); });

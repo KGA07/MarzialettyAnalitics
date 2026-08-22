@@ -18,6 +18,15 @@ let datosCostos = {};
 let datosCombinados = [];
 let charts = {};
 
+const IDS_SECCIONES = ['kpiSection', 'chartsSection', 'tableCard'];
+
+function mostrarSecciones() {
+  IDS_SECCIONES.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove('hidden');
+  });
+}
+
 // Cargar archivos
 const ventasInput = document.getElementById('ventasFile');
 const costosInput = document.getElementById('costosFile');
@@ -29,6 +38,30 @@ if (ventasInput) {
 if (costosInput) {
   costosInput.addEventListener('change', (e) => cargarArchivoCostos(e));
   setupDragAndDrop(costosInput, (e) => cargarArchivoCostos({ target: costosInput }));
+}
+
+// F1: ofrecer recuperar lo cargado en una sesión anterior
+if (window.Persistencia) {
+  Persistencia.ofrecerRestauracion({
+    clave: 'costos',
+    descripcion: g => {
+      const nv = g.v ? g.v.length : 0;
+      const nc = g.c ? Object.keys(g.c).length : 0;
+      return nv.toLocaleString('es-AR') + ' registros de ventas' +
+        (nc ? ' · ' + nc.toLocaleString('es-AR') + ' costos cargados' : '');
+    },
+    alRestaurar: guardado => {
+      datosVentas = guardado.v || [];
+      datosCostos = guardado.c || {};
+      currentPage = 1;
+      procesarDatos();
+      showStatus('✅ Datos restaurados de tu sesión anterior.', 'success');
+    },
+    alVaciar: () => {
+      datosVentas = []; datosCostos = {}; datosCombinados = [];
+      showStatus('Listo. Cargá tus archivos para empezar.', 'info');
+    }
+  });
 }
 
 function setupDragAndDrop(inputElement, callback) {
@@ -61,6 +94,8 @@ function cargarArchivoVentas(e) {
   if (!file) return;
   if (!libreriaLista('XLSX')) return;
   
+  mostrarSecciones();
+  window.skeleton(true, IDS_SECCIONES);
   const reader = new FileReader();
   reader.onload = function(evt) {
     try {
@@ -92,10 +127,14 @@ function cargarArchivoVentas(e) {
         showStatus('❌ El archivo no parece un reporte de ventas (todo en cero). Columnas detectadas: ' + escapeHTML(cols), 'error');
         return;
       }
+      // F1: guardar para poder restaurar si se recarga la página
+      if (window.Persistencia) Persistencia.guardar('costos', { v: datosVentas, c: datosCostos });
       showStatus('✅ Archivo de ventas cargado: ' + datosVentas.length + ' registros', 'success');
       verificarArchivosCargados();
     } catch (err) {
       showStatus('❌ Error al cargar ventas: ' + escapeHTML(err.message), 'error');
+    } finally {
+      window.skeleton(false, IDS_SECCIONES);
     }
   };
   reader.readAsArrayBuffer(file);
@@ -106,6 +145,8 @@ function cargarArchivoCostos(e) {
   if (!file) return;
   if (!libreriaLista('XLSX')) return;
   
+  mostrarSecciones();
+  window.skeleton(true, IDS_SECCIONES);
   const reader = new FileReader();
   reader.onload = function(evt) {
     try {
@@ -135,10 +176,14 @@ function cargarArchivoCostos(e) {
         showStatus('⚠️ No se encontraron costos en el archivo (se buscan "Importe reposición", "Costo standard" o "Precio Costo Unit."). Las ganancias quedarán en 0.', 'info');
         return;
       }
+      // F1: guardar para poder restaurar si se recarga la página
+      if (window.Persistencia) Persistencia.guardar('costos', { v: datosVentas, c: datosCostos });
       showStatus('✅ Archivo de costos cargado: ' + Object.keys(datosCostos).length + ' productos', 'success');
       verificarArchivosCargados();
     } catch (err) {
       showStatus('❌ Error al cargar costos: ' + escapeHTML(err.message), 'error');
+    } finally {
+      window.skeleton(false, IDS_SECCIONES);
     }
   };
   reader.readAsArrayBuffer(file);
@@ -282,16 +327,45 @@ function actualizarKPIs(datos) {
 let currentPage = 1;
 const itemsPerPage = 100;
 
+// Columnas de la tabla, alineadas con los <th> del HTML (para búsqueda/orden)
+const CAMPOS_TABLA_COSTOS = [
+  { campo: 'codigo' },
+  { campo: 'descripcion' },
+  { campo: 'clasificacion' },
+  { campo: 'cantidad' },
+  { campo: 'precioVentaUnit' },
+  { campo: 'precioCostoUnit' },
+  { campo: 'totalVenta' },
+  { campo: 'totalCosto' },
+  { campo: 'ganancia' },
+  { campo: 'margen' },
+  { campo: 'cliente' },
+  { campo: 'fecha' }
+];
+
 function actualizarTabla(datos) {
   const tbody = document.getElementById('tbodyCostos');
   if (!tbody) return;
-  
-  const totalPages = Math.ceil(datos.length / itemsPerPage);
+
+  // Tabla Pro: buscador + orden por columna (convive con la paginación)
+  let visibles = datos;
+  if (window.TablaPro) {
+    const tablaEl = tbody.closest('table');
+    if (tablaEl) {
+      TablaPro.controles('costos', tablaEl, CAMPOS_TABLA_COSTOS, () => {
+        currentPage = 1;
+        actualizarTabla(filtradosActuales.length ? filtradosActuales : datosCombinados);
+      });
+    }
+    visibles = TablaPro.filtrar('costos', datos, CAMPOS_TABLA_COSTOS);
+  }
+
+  const totalPages = Math.ceil(visibles.length / itemsPerPage);
   if (currentPage > totalPages && totalPages > 0) currentPage = totalPages;
   if (currentPage < 1) currentPage = 1;
   
   const startIndex = (currentPage - 1) * itemsPerPage;
-  const pageData = datos.slice(startIndex, startIndex + itemsPerPage);
+  const pageData = visibles.slice(startIndex, startIndex + itemsPerPage);
   
   const fragment = document.createDocumentFragment();
   
@@ -321,7 +395,7 @@ function actualizarTabla(datos) {
   tbody.innerHTML = '';
   tbody.appendChild(fragment);
   
-  renderPagination(totalPages, tbody, datos.length);
+  renderPagination(totalPages, tbody, visibles.length);
 }
 
 function renderPagination(totalPages, tbody, totalItems) {
@@ -580,40 +654,69 @@ function agruparSuma(datos, campo, campoValor, topN) {
   };
 }
 
+// PDF ejecutivo: texto real seleccionable, 1 página (js/informe-pdf.js)
 window.exportarPDF = function() {
-  if (!libreriaLista('html2pdf')) return;
-  const element = document.createElement('div');
-  
-  const kpis = document.getElementById('kpiSection').cloneNode(true);
-  kpis.style.display = 'grid';
-  element.appendChild(kpis);
-  
-  const chartsGrid = document.createElement('div');
-  chartsGrid.style.display = 'grid';
-  chartsGrid.style.gridTemplateColumns = 'repeat(2, 1fr)';
-  chartsGrid.style.gap = '20px';
-  chartsGrid.style.marginTop = '20px';
-  
-  const chartIds = ['chartMargenClas', 'chartVentasCostos', 'chartTopRentables', 'chartDistribucionMargen'];
-  chartIds.forEach(id => {
-    const canvas = document.getElementById(id);
-    if (canvas) {
-      const img = document.createElement('img');
-      img.src = canvas.toDataURL('image/png');
-      img.style.width = '100%';
-      chartsGrid.appendChild(img);
-    }
+  if (!datosCombinados.length) {
+    alert('No hay datos para exportar. Subí primero los archivos de ventas y costos.');
+    return;
+  }
+  const fmt = n => (n || 0).toLocaleString('es-AR', { maximumFractionDigits: 2 });
+  const sum = k => datosCombinados.reduce((a, r) => a + (r[k] || 0), 0);
+  const ventas = sum('totalVenta');
+  const costos = sum('totalCosto');
+  const ganancia = sum('ganancia');
+  const margen = ventas > 0 ? (ganancia / ventas) * 100 : 0;
+  const fechas = datosCombinados.map(r => r.fecha).filter(Boolean).sort();
+
+  // hallazgos automáticos
+  const hallazgos = [];
+  hallazgos.push(`Margen promedio del período: ${margen.toFixed(1)}% ($${fmt(ganancia)} de ganancia sobre $${fmt(ventas)}).`);
+  const gClas = agruparSuma(datosCombinados, 'clasificacion');
+  if (gClas.labels.length) {
+    const iMejor = gClas.ganancias.indexOf(Math.max(...gClas.ganancias));
+    hallazgos.push(`La clasificación más rentable es "${gClas.labels[iMejor]}" con $${fmt(gClas.ganancias[iMejor])} de ganancia.`);
+  }
+  const sinCosto = datosCombinados.filter(d => !d.precioCostoUnit).length;
+  if (sinCosto) {
+    hallazgos.push(`⚠ ${sinCosto.toLocaleString('es-AR')} registro(s) sin costo cargado — sus márgenes están inflados.`);
+  }
+  const perdidas = datosCombinados.filter(d => d.ganancia < 0);
+  if (perdidas.length) {
+    const montoPerdida = perdidas.reduce((a, d) => a + d.ganancia, 0);
+    hallazgos.push(`${perdidas.length.toLocaleString('es-AR')} venta(s) con pérdida total de $${fmt(Math.abs(montoPerdida))}.`);
+  }
+
+  // Top 5 productos más rentables
+  const porProd = {};
+  datosCombinados.forEach(d => {
+    if (!porProd[d.descripcion]) porProd[d.descripcion] = { gan: 0 };
+    porProd[d.descripcion].gan += d.ganancia;
   });
-  element.appendChild(chartsGrid);
-  
-  const opt = {
-    margin: 10,
-    filename: 'Reporte_Costos.pdf',
-    image: { type: 'jpeg', quality: 0.98 },
-    html2canvas: { scale: 2 },
-    jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }
-  };
-  html2pdf().set(opt).from(element).save();
+  const top = Object.entries(porProd).sort((a, b) => b[1].gan - a[1].gan).slice(0, 5);
+
+  InformePDF.generar({
+    archivo: 'Costos_Ejecutivo.pdf',
+    titulo: 'Rentabilidad · Informe ejecutivo',
+    subtitulo: 'Ventas vs costos',
+    datosHasta: fechas.length ? fechas[fechas.length - 1] : '',
+    kpis: [
+      { label: 'Ventas', valor: '$' + fmt(ventas) },
+      { label: 'Costos', valor: '$' + fmt(costos) },
+      { label: 'Ganancia', valor: '$' + fmt(ganancia) },
+      { label: 'Margen', valor: margen.toFixed(1) + '%' },
+      { label: 'Productos únicos', valor: String(new Set(datosCombinados.map(r => r.codigo)).size) },
+      { label: 'Registros', valor: String(datosCombinados.length) }
+    ],
+    hallazgos,
+    tabla: {
+      titulo: 'Top 5 productos más rentables',
+      columnas: ['Producto', 'Ganancia'],
+      filas: top.map(t => [t[0], '$' + fmt(t[1].gan)])
+    }
+  }).catch(err => {
+    console.error(err);
+    alert('No se pudo generar el PDF: ' + err.message);
+  });
 };
 // Re-render al cambiar el tema claro/oscuro
 window.addEventListener('tema-cambiado', () => { if (typeof actualizarTodo === 'function') actualizarTodo(); });

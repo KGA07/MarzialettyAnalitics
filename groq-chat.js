@@ -18,9 +18,19 @@ document.addEventListener('DOMContentLoaded', () => {
   const API_URL = '/api/chat';
   const MODEL = 'openai/gpt-oss-120b';
 
-  // Historial de la conversación (solo en memoria, por página)
+  // Historial de la conversación (memoria persistente por sección)
   const historial = [];
   const MAX_HISTORIAL = 10;
+
+  function seccionActual() {
+    const r = location.pathname.toLowerCase();
+    if (r.includes('dashboard')) return 'dashboard';
+    if (r.includes('ventas')) return 'ventas';
+    if (r.includes('costos')) return 'costos';
+    if (r.includes('stock')) return 'stock';
+    return 'inicio';
+  }
+  const CLAVE_CHAT = 'chat_' + seccionActual();
 
   // --------------------------------------------
   // A1: PREGUNTAS SUGERIDAS SEGÚN LA PÁGINA
@@ -101,6 +111,31 @@ document.addEventListener('DOMContentLoaded', () => {
     header.insertBefore(btn, header.querySelector('.chat-close'));
   }
 
+  function crearBotonLimpiar() {
+    if (!chatContainer) return;
+    const header = chatContainer.querySelector('.chat-header');
+    if (!header || document.getElementById('chatLimpiar')) return;
+    const btn = document.createElement('button');
+    btn.id = 'chatLimpiar';
+    btn.className = 'chat-export';
+    btn.title = 'Borrar conversación';
+    btn.setAttribute('aria-label', 'Borrar conversación');
+    btn.innerHTML =
+      '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+      '<polyline points="3 6 5 6 21 6"></polyline>' +
+      '<path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>' +
+      '<path d="M10 11v6M14 11v6"></path>' +
+      '<path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>';
+    btn.addEventListener('click', limpiarConversacion);
+    header.insertBefore(btn, header.querySelector('.chat-close'));
+  }
+
+  function limpiarConversacion() {
+    historial.length = 0;
+    if (window.Persistencia) Persistencia.borrar(CLAVE_CHAT, 'chats');
+    if (chatMessages) chatMessages.innerHTML = '';
+  }
+
   function exportarConversacion() {
     const lineas = ['MARZIALETTY ANALITIC - Conversación con el asistente IA',
       'Página: ' + location.pathname,
@@ -123,6 +158,29 @@ document.addEventListener('DOMContentLoaded', () => {
 
   crearChips();
   crearBotonExportar();
+  crearBotonLimpiar();
+  restaurarMemoria();
+
+  // --------------------------------------------
+  // MEMORIA: la conversación sobrevive recargas (IndexedDB)
+  // --------------------------------------------
+  async function restaurarMemoria() {
+    if (!window.Persistencia) return;
+    try {
+      const reg = await Persistencia.leer(CLAVE_CHAT, 'chats');
+      if (reg && Array.isArray(reg.v)) {
+        reg.v.forEach(m => {
+          historial.push(m);
+          addMessage(m.content, m.role === 'user' ? 'user' : 'bot');
+        });
+      }
+    } catch (e) { console.warn('Sin memoria del chat:', e); }
+  }
+
+  function guardarMemoria() {
+    if (!window.Persistencia) return;
+    Persistencia.guardar(CLAVE_CHAT, historial.slice(-MAX_HISTORIAL), 'chats');
+  }
 
 
   const PROMPT_BASE =
@@ -212,6 +270,7 @@ document.addEventListener('DOMContentLoaded', () => {
       historial.push({ role: 'user', content: message });
       historial.push({ role: 'assistant', content: reply });
       if (historial.length > MAX_HISTORIAL) historial.splice(0, historial.length - MAX_HISTORIAL);
+      guardarMemoria();
       addMessage(reply, 'bot');
     } catch (error) {
       loadingDiv.remove();
