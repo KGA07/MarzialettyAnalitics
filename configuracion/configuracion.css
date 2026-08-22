@@ -1,0 +1,365 @@
+/* ============================================
+   CONFIGURACION.CSS - Marzialetty Analitic
+   Estilos propios de la página Configuración.
+   (styles.css aporta la base: .card, .section-title, botones)
+   ============================================ */
+
+.cfg-hero p {
+  color: #636e72;
+  max-width: 720px;
+}
+
+.cfg-hint {
+  color: #636e72;
+  font-size: 0.92rem;
+  margin: 0 0 18px;
+  line-height: 1.55;
+}
+
+/* ---------- Aviso flotante de confirmación ---------- */
+.cfg-aviso {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%) translateY(20px);
+  background: #2d3436;
+  color: #fff;
+  padding: 12px 22px;
+  border-radius: 10px;
+  font-size: 0.92rem;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+  z-index: 3000;
+  max-width: min(92vw, 480px);
+  text-align: center;
+}
+
+.cfg-aviso.visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.cfg-aviso.error {
+  background: #b23438;
+}
+
+/* ---------- Grilla de datos guardados ---------- */
+.storage-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.storage-card {
+  border: 1px solid rgba(45, 52, 54, 0.14);
+  border-radius: 12px;
+  padding: 16px;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  position: relative;
+}
+
+.storage-card .sc-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-right: 74px;
+}
+
+.storage-card .sc-icono {
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.storage-card .sc-nombre {
+  font-weight: 700;
+  color: #2d3436;
+  font-size: 1rem;
+}
+
+.storage-badge {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border-radius: 999px;
+  padding: 3px 9px;
+}
+
+.storage-badge.con-datos {
+  background: rgba(0, 184, 148, 0.14);
+  color: #00876a;
+}
+
+.storage-badge.vacio {
+  background: rgba(99, 110, 114, 0.12);
+  color: #7a868b;
+}
+
+.storage-card .sc-detalle {
+  font-size: 0.88rem;
+  color: #444f54;
+  min-height: 2.2em;
+}
+
+.storage-card .sc-fecha {
+  font-size: 0.78rem;
+  color: #8a959a;
+}
+
+.storage-card .sc-acciones {
+  margin-top: auto;
+  padding-top: 10px;
+}
+
+.cfg-cargando {
+  grid-column: 1 / -1;
+  color: #8a959a;
+  font-size: 0.9rem;
+  padding: 8px 2px;
+}
+
+/* ---------- Selector de tema segmentado ---------- */
+.seg-group {
+  display: inline-flex;
+  border: 2px solid #2d3436;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.seg-group button {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: #2d3436;
+  font-family: inherit;
+  font-size: 0.92rem;
+  font-weight: 600;
+  padding: 11px 22px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.seg-group button + button {
+  border-left: 1px solid rgba(45, 52, 54, 0.18);
+}
+
+.seg-group button:hover {
+  background: rgba(241, 196, 15, 0.15);
+}
+
+.seg-group button.activo {
+  background: #f1c40f;
+  color: #2d3436;
+}
+
+.seg-group button:focus-visible {
+  outline: 2px solid #0984e3;
+  outline-offset: -3px;
+}
+
+/* ---------- Radios "al iniciar" ---------- */
+#cfgInicio {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cfg-radio {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 13px 15px;
+  border: 1px solid rgba(45, 52, 54, 0.14);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.cfg-radio:hover {
+  background: rgba(241, 196, 15, 0.07);
+}
+
+.cfg-radio:has(input:checked) {
+  border-color: #f1c40f;
+  background: rgba(241, 196, 15, 0.1);
+}
+
+.cfg-radio input {
+  margin-top: 3px;
+  accent-color: #d9ac00;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.cfg-radio span {
+  font-size: 0.92rem;
+  color: #444f54;
+  line-height: 1.5;
+}
+
+/* ---------- Acerca de ---------- */
+.cfg-version {
+  display: inline-block;
+  background: rgba(45, 52, 54, 0.07);
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: #2d3436;
+  margin: 0 0 14px;
+}
+
+.cfg-lista {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cfg-lista a {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  border-bottom: 1px dashed rgba(45, 52, 54, 0.35);
+}
+
+.cfg-lista a:hover {
+  color: #b89304;
+  border-bottom-style: solid;
+}
+
+.cfg-nota {
+  font-size: 0.85rem;
+  color: #8a959a;
+  margin: 0;
+}
+
+/* ============================================
+   MODO OSCURO
+   ============================================ */
+[data-theme="dark"] .cfg-hero p,
+[data-theme="dark"] .cfg-hint {
+  color: #a7b4b9;
+}
+
+[data-theme="dark"] .storage-card {
+  background: #1b2226;
+  border-color: rgba(255, 255, 255, 0.09);
+}
+
+[data-theme="dark"] .storage-card .sc-nombre {
+  color: #f5f7f8;
+}
+
+[data-theme="dark"] .storage-card .sc-detalle {
+  color: #cfd9dd;
+}
+
+[data-theme="dark"] .storage-card .sc-fecha {
+  color: #8fa0a7;
+}
+
+[data-theme="dark"] .storage-badge.con-datos {
+  background: rgba(0, 184, 148, 0.18);
+  color: #4fd8bd;
+}
+
+[data-theme="dark"] .storage-badge.vacio {
+  background: rgba(167, 180, 185, 0.14);
+  color: #93a3aa;
+}
+
+[data-theme="dark"] .seg-group {
+  background: #1b2226;
+  border-color: #39454b;
+}
+
+[data-theme="dark"] .seg-group button {
+  color: #dfe6e9;
+}
+
+[data-theme="dark"] .seg-group button + button {
+  border-left-color: rgba(255, 255, 255, 0.12);
+}
+
+[data-theme="dark"] .seg-group button:hover {
+  background: rgba(241, 196, 15, 0.12);
+}
+
+[data-theme="dark"] .seg-group button.activo {
+  background: #f1c40f;
+  color: #2d3436;
+}
+
+[data-theme="dark"] .cfg-radio {
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+[data-theme="dark"] .cfg-radio span {
+  color: #cfd9dd;
+}
+
+[data-theme="dark"] .cfg-radio:hover {
+  background: rgba(241, 196, 15, 0.06);
+}
+
+[data-theme="dark"] .cfg-radio:has(input:checked) {
+  border-color: #f1c40f;
+  background: rgba(241, 196, 15, 0.08);
+}
+
+[data-theme="dark"] .cfg-version {
+  background: rgba(255, 255, 255, 0.08);
+  color: #f5f7f8;
+}
+
+[data-theme="dark"] .cfg-lista a {
+  border-bottom-color: rgba(255, 255, 255, 0.3);
+}
+
+[data-theme="dark"] .cfg-lista a:hover {
+  color: #f1c40f;
+}
+
+[data-theme="dark"] .cfg-nota,
+[data-theme="dark"] .cfg-cargando {
+  color: #8fa0a7;
+}
+
+[data-theme="dark"] .cfg-aviso {
+  background: #34424a;
+}
+
+[data-theme="dark"] .cfg-aviso.error {
+  background: #7e2629;
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 520px) {
+  .storage-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .seg-group {
+    display: flex;
+    width: 100%;
+  }
+
+  .seg-group button {
+    flex: 1;
+    padding: 11px 8px;
+  }
+}

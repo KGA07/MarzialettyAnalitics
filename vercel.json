@@ -6,7 +6,8 @@
     { "source": "/ventas", "destination": "/ventas/ventas.html" },
     { "source": "/costos", "destination": "/costos/costos.html" },
     { "source": "/stock", "destination": "/stock/stock.html" },
-    { "source": "/dashboard", "destination": "/Dashboard/dashboard.html" }
+    { "source": "/dashboard", "destination": "/Dashboard/dashboard.html" },
+    { "source": "/configuracion", "destination": "/configuracion/configuracion.html" }
   ],
   "headers": [
     {

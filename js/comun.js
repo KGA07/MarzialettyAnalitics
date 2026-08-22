@@ -11,7 +11,7 @@
   // ============================================
   // IDENTIDAD DE BUILD (la usa el export, el PDF y el chip visual)
   // ============================================
-  window.MA_VERSION = '3.3';
+  window.MA_VERSION = '3.4';
   window.MA_BUILD = 'ago 2026';
 
   // Chip discreto de versión en pantalla (no se imprime).

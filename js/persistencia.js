@@ -68,14 +68,26 @@
       })).catch(() => false);
     },
 
+    // Lista de claves guardadas en un store (para Configuración / puntos del menú)
+    claves(store) {
+      return pedir(store || STORE_DATOS, 'getAllKeys').catch(() => []);
+    },
+
     // --------------------------------------------
     // Banner "tenés datos guardados" con decisión del usuario
     // opciones: { clave, titulo, descripcion(datos), alRestaurar(datos),
     //             contenedor (elemento donde insertar; default upload-card) }
     // --------------------------------------------
     ofrecerRestauracion(opciones) {
+      // Comportamiento elegido en Configuración: 'preguntar' (default) | 'auto' | 'nunca'
+      let pref = 'preguntar';
+      try { pref = localStorage.getItem('ma_restauracion') || 'preguntar'; } catch (e) { /* noop */ }
       this.leer(opciones.clave).then(reg => {
-        if (!reg) return;
+        if (!reg || pref === 'nunca') return;
+        if (pref === 'auto') {
+          try { opciones.alRestaurar(reg.v); } catch (e) { console.error('Error auto-restaurando datos:', e); }
+          return;
+        }
         const cont = opciones.contenedor ||
           document.querySelector('.upload-section') ||
           document.querySelector('.upload-card') ||

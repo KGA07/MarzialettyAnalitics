@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script>document.documentElement.dataset.theme=(function(){try{return localStorage.getItem("ma_tema")}catch(e){return null}})()||(window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");</script>
+  <title>Configuración - Marzialetty Analitic</title>
+  <meta name="description" content="Preferencias del portal: tema claro u oscuro, comportamiento al iniciar las secciones y administración de los datos guardados en tu navegador. Nada sale de tu equipo.">
+  <meta property="og:title" content="Configuración · Marzialetty Analitic">
+  <meta property="og:description" content="Tema, preferencias de inicio y gestión de los datos guardados en el navegador.">
+  <meta property="og:type" content="website">
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#2d3436">
+  <link rel="stylesheet" href="../fonts.css">
+  <link rel="stylesheet" href="configuracion.css">
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../theme.css">
+</head>
+<body>
+  <header class="main-header">
+    <div class="header-container">
+      <div class="logo">
+        <svg class="logo-icon" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M20 4L4 12V28L20 36L36 28V12L20 4Z" fill="#f1c40f" stroke="#2d3436" stroke-width="2"/>
+          <path d="M20 14L10 19V29L20 34L30 29V19L20 14Z" fill="#2d3436"/>
+          <circle cx="20" cy="24" r="4" fill="#f1c40f"/>
+        </svg>
+        <span class="logo-text">Marzialetty<span class="highlight">Analitic</span></span>
+      </div>
+
+      <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Abrir menú de navegación" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+      </button>
+
+      <nav class="main-nav" id="mainNav">
+        <a href="../index.html" class="nav-link">Inicio</a>
+        <a href="../ventas/ventas.html" class="nav-link">Ventas</a>
+        <a href="../costos/costos.html" class="nav-link">Costos</a>
+        <a href="../stock/stock.html" class="nav-link">Stock</a>
+        <a href="../Dashboard/dashboard.html" class="nav-link">Dashboard</a>
+        <a href="configuracion.html" class="nav-link active">Configuración</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="card cfg-hero">
+      <div class="section-title">
+        <span class="icon">⚙️</span>
+        Configuración
+      </div>
+      <p>Preferencias del portal y administración de los datos que quedan guardados en este navegador. Tus archivos no se suben a ningún servidor.</p>
+    </div>
+
+    <div class="card">
+      <div class="section-title">
+        <span class="icon">💾</span>
+        Datos guardados en este navegador
+      </div>
+      <p class="cfg-hint">Cuando cargás un archivo en Ventas, Costos o Stock queda guardado acá para poder recuperarlo tras recargar la página. El Dashboard guarda sus datos por su cuenta. Podés liberar espacio cuando quieras.</p>
+      <div id="cfgEstado"></div>
+      <div class="storage-grid" id="storageGrid"></div>
+      <div class="filter-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="btnRefrescar">🔄 Actualizar</button>
+        <button type="button" class="btn btn-danger btn-sm" id="btnLiberarTodo">🧹 Liberar todos los datos</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-title">
+        <span class="icon">🎨</span>
+        Apariencia
+      </div>
+      <p class="cfg-hint">Elegí cómo se ve el portal. "Sistema" sigue la configuración clara u oscura de tu dispositivo.</p>
+      <div class="seg-group" id="segTema" role="group" aria-label="Elegir tema del portal">
+        <button type="button" data-tema="light">☀️ Claro</button>
+        <button type="button" data-tema="dark">🌙 Oscuro</button>
+        <button type="button" data-tema="sistema">🖥️ Sistema</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-title">
+        <span class="icon">⚡</span>
+        Al iniciar las secciones
+      </div>
+      <p class="cfg-hint">Qué hacer cuando abrís Ventas, Costos o Stock y hay datos guardados de una sesión anterior.</p>
+      <form id="cfgInicio">
+        <label class="cfg-radio">
+          <input type="radio" name="cfgInicio" value="preguntar">
+          <span><strong>Preguntar cada vez</strong> (recomendado) — aparece un aviso con botones para usar los datos guardados o empezar de cero.</span>
+        </label>
+        <label class="cfg-radio">
+          <input type="radio" name="cfgInicio" value="auto">
+          <span><strong>Restaurar automáticamente</strong> — las secciones cargan solas los últimos datos sin preguntar.</span>
+        </label>
+        <label class="cfg-radio">
+          <input type="radio" name="cfgInicio" value="nunca">
+          <span><strong>No ofrecer restaurar</strong> — cada sección arranca vacía; los datos siguen guardados hasta que los borres acá.</span>
+        </label>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="section-title">
+        <span class="icon">ℹ️</span>
+        Acerca de Marzialetty Analitic
+      </div>
+      <p class="cfg-version" id="cfgVersion"></p>
+      <ul class="cfg-lista">
+        <li><a href="../ventas/ventas.html">💰 Ventas</a> — clasificaciones, top clientes, litros y evolución mensual.</li>
+        <li><a href="../costos/costos.html">🏷️ Costos</a> — márgenes por producto cruzando facturación con costos.</li>
+        <li><a href="../stock/stock.html">📦 Stock</a> — movimientos por depósito, entradas vs salidas y saldos.</li>
+        <li><a href="../Dashboard/dashboard.html">📊 Dashboard</a> — KPIs ejecutivos con ventas, costos y stock integrados.</li>
+      </ul>
+      <p class="cfg-nota">Funciona sin conexión una vez cargada (los archivos se procesan en tu navegador). El asistente IA necesita internet.</p>
+    </div>
+  </div>
+
+  <div class="chat-widget">
+    <button class="chat-toggle" id="chatToggle" aria-label="Abrir chat">
+      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </button>
+    <div class="chat-container" id="chatContainer">
+      <div class="chat-header">
+        <h3>Asistente IA - Groq</h3>
+        <button class="chat-close" id="chatClose">&times;</button>
+      </div>
+      <div class="chat-messages" id="chatMessages">
+        <div class="message bot-message">
+          <p>¡Hola! ¿Necesitás ayuda con la configuración o el manejo del portal?</p>
+        </div>
+      </div>
+      <div class="chat-input-container">
+        <input type="text" id="chatInput" placeholder="Escribe tu consulta..." class="chat-input">
+        <button id="chatSend" class="chat-send">
+          <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <line x1="22" y1="2" x2="11" y2="13" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <polygon points="22 2 15 22 11 13 2 9 22 2" fill="white"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+<script src="../js/comun.js"></script>
+<script src="../js/persistencia.js"></script>
+<script src="configuracion.js"></script>
+  <script src="../js/chat-contextos.js"></script>
+  <script src="../groq-chat.js"></script>
+</body>
+</html>
