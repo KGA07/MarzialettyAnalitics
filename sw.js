@@ -4,7 +4,7 @@
 // network-only para la API del chat.
 // ============================================
 
-const CACHE = 'marzialetty-v3.0';
+const CACHE = 'marzialetty-v3.1';
 const CDN = [
   'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',
   'https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js',

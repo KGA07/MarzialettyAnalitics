@@ -1,3 +1,14 @@
+// Red de seguridad: por si el navegador quedó con un comun.js viejo en caché
+if (typeof window.colDe !== 'function') {
+  window.colDe = function (row, aliases) {
+    for (let i = 0; i < aliases.length; i++) {
+      const v = row[aliases[i]];
+      if (v !== undefined && v !== null && String(v).trim() !== '') return v;
+    }
+    return '';
+  };
+}
+
 let datosOriginales = [];
 let datosFiltrados = [];
 let charts = {};
