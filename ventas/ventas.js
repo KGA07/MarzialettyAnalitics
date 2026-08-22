@@ -65,8 +65,8 @@ function handleFile(e) {
         showStatus('❌ El archivo no contiene filas de datos.', 'error');
         return;
       }
-      procesarDatos(json);
-      showStatus(`✅ Archivo cargado exitosamente: ${json.length} registros procesados`, 'success');
+      const ok = procesarDatos(json);
+      if (ok) showStatus(`✅ Archivo cargado exitosamente: ${json.length} registros procesados`, 'success');
     } catch (err) {
       showStatus('❌ Error al procesar el archivo: Asegúrese de que el formato sea correcto. ' + escapeHTML(err.message), 'error');
     }
@@ -75,33 +75,21 @@ function handleFile(e) {
 }
 
 function procesarDatos(json) {
-  datosOriginales = json.map(row => {
-    // colDe (comun.js): acepta headers de Tango y de los Excel que
-    // este portal exporta, para poder re-subir un archivo descargado.
-    const descAdic = parseNumeroAR(colDe(row, ['Descripción Adicional', 'Descripcion Adicional', 'Litros/Unidad']));
-    const cantidad = parseNumeroAR(row['Cantidad']);
-    const total = parseNumeroAR(colDe(row, ['Total', 'Total ($)']));
-    // Litros explícitos del archivo si existen; si no, envase x cantidad
-    const litrosBruto = colDe(row, ['Litros Totales', 'Litros']);
-    const litrosExplicito = litrosBruto === '' ? NaN : Number(litrosBruto);
-    // Conversión de fecha unificada en ../js/comun.js
-    const fecha = parseFechaISO(colDe(row, ['Fecha de emisión', 'Fecha de emision', 'Fecha']));
+  // filaVenta (comun.js): mapeador universal que reconoce Tango, la
+  // planilla maestra y los Excel exportados por este portal.
+  datosOriginales = json.map(window.filaVenta).filter(r => r.descripcion);
 
-    return {
-      codigo: String(colDe(row, ['Cód. Artículo', 'Cod. Artículo', 'Código'])).trim(),
-      descripcion: row['Descripción'] || '',
-      descAdicional: descAdic,
-      cantidad: cantidad,
-      litros: isFinite(litrosExplicito) ? litrosExplicito : descAdic * cantidad,
-      total: total,
-      cliente: String(colDe(row, ['Razón Social', 'Razon Social', 'Cliente'])).trim(),
-      clasificacion: row['Clasificación'] || row['Clasificacion'] || '',
-      fecha: fecha,
-      tipo: String(colDe(row, ['Tipo de comprobante', 'Tipo'])).trim(),
-      nroComprobante: String(colDe(row, ['Nro. comprobante', 'Nro. comp', 'Nro Comp.'])).trim()
-    };
-  }).filter(r => r.descripcion);
-  
+  // Validación: si ninguna fila tiene importes/cliente, el archivo no
+  // es de ventas (o vino vacío). Avisar en vez de mostrar todo en cero.
+  const utiles = datosOriginales.filter(r => r.total !== 0 || r.cantidad !== 0 || r.cliente);
+  if (!utiles.length) {
+    datosOriginales = [];
+    datosFiltrados = [];
+    const cols = json.length ? Object.keys(json[0]).slice(0, 8).join(', ') : '(sin filas)';
+    showStatus('❌ El archivo no parece un reporte de ventas (todo en cero). Columnas detectadas: ' + escapeHTML(cols), 'error');
+    return false;
+  }
+
   datosFiltrados = [...datosOriginales];
   cargarFiltros();
   actualizarTodo();
@@ -114,6 +102,7 @@ function procesarDatos(json) {
   if (chartsSection) chartsSection.classList.remove('hidden');
   const tableCard = document.getElementById('tableCard');
   if (tableCard) tableCard.classList.remove('hidden');
+  return true;
 }
 
 function showStatus(msg, type) {
@@ -355,6 +344,10 @@ function renderChart(id, tipo, data, horizontal = false) {
 
 window.exportarExcelDashboard = async function() {
   if (!libreriaLista('ExcelJS')) return;
+  if (!datosFiltrados.length) {
+    alert('No hay datos para exportar. Subí primero un archivo de ventas.');
+    return;
+  }
   try {
     const workbook = new ExcelJS.Workbook();
     const sheet = workbook.addWorksheet('Datos de Ventas');

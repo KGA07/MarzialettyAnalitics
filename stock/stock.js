@@ -372,6 +372,10 @@ function renderChart(id, type, data) {
 
 window.exportarExcelDashboard = async function() {
   if (!libreriaLista('ExcelJS')) return;
+  if (!datosFiltrados.length) {
+    alert('No hay datos para exportar. Subí primero un archivo de movimientos de stock.');
+    return;
+  }
   try {
     const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet('Control de Stock');

@@ -66,8 +66,32 @@ function cargarArchivoVentas(e) {
     try {
       const data = new Uint8Array(evt.target.result);
       const workbook = XLSX.read(data, { type: 'array', cellDates: true });
-      const sheet = workbook.Sheets[workbook.SheetNames[0]];
-      datosVentas = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+      // Elegir la hoja que parezca un reporte de ventas (importes + fecha)
+      let mejor = null, mejorScore = -1;
+      for (const nombre of workbook.SheetNames) {
+        const aoa = XLSX.utils.sheet_to_json(workbook.Sheets[nombre], { header: 1, defval: '' });
+        if (!aoa.length) continue;
+        const heads = aoa[0].map(h => normTxt(h));
+        if (heads.every(h => h === '')) continue;
+        let s = 0;
+        if (heads.some(h => (h.includes('total') || h.includes('facturación') || h.includes('facturacion')) && !h.includes('costo'))) s += 2;
+        if (heads.some(h => h.includes('fecha'))) s++;
+        if (heads.some(h => h.includes('cliente') || h.includes('razon'))) s++;
+        if (heads.some(h => h.includes('cantidad'))) s++;
+        if (s > mejorScore) { mejorScore = s; mejor = nombre; }
+      }
+      const sheet = workbook.Sheets[mejor || workbook.SheetNames[0]];
+      const json = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+      // filaVenta (comun.js): mapeo universal a campos canónicos
+      datosVentas = json.map(window.filaVenta).filter(r => r.codigo || r.descripcion);
+      
+      const utiles = datosVentas.filter(r => r.total !== 0 || r.cantidad !== 0);
+      if (!utiles.length) {
+        datosVentas = [];
+        const cols = json.length ? Object.keys(json[0]).slice(0, 8).join(', ') : '(sin filas)';
+        showStatus('❌ El archivo no parece un reporte de ventas (todo en cero). Columnas detectadas: ' + escapeHTML(cols), 'error');
+        return;
+      }
       showStatus('✅ Archivo de ventas cargado: ' + datosVentas.length + ' registros', 'success');
       verificarArchivosCargados();
     } catch (err) {
@@ -91,19 +115,26 @@ function cargarArchivoCostos(e) {
       const costosRaw = XLSX.utils.sheet_to_json(sheet, { defval: '' });
       
       // Diccionario de costos por código.
-      // Prioridad: última compra -> reposición -> standard (igual que el Dashboard)
+      // Prioridad: última compra -> reposición -> standard (Tango),
+      // más 'Precio Costo Unit.' de los Excel que este portal exporta.
       datosCostos = {};
       costosRaw.forEach(row => {
-        const codigo = String(colDe(row, ['Código de artículo', 'Código'])).trim();
+        const codigo = String(colDeSmart(row,
+          ['Código de artículo', 'Cód. Artículo', 'Cod. Artículo', 'Código'], [])).trim();
         const precioCosto =
-          parseNumeroAR(row['Importe moneda corriente última compra']) ||
-          parseNumeroAR(row['Importe reposición']) ||
-          parseNumeroAR(row['Importe moneda corriente costo standard']);
+          parseNumeroAR(colDeSmart(row,
+            ['Importe moneda corriente última compra', 'Precio Costo Unit.', 'Importe reposición', 'Importe moneda corriente costo standard', 'Costo standard'], 
+            ['precio venta'])) ||
+          0;
         if (codigo && precioCosto > 0) {
           datosCostos[codigo] = precioCosto;
         }
       });
       
+      if (!Object.keys(datosCostos).length) {
+        showStatus('⚠️ No se encontraron costos en el archivo (se buscan "Importe reposición", "Costo standard" o "Precio Costo Unit."). Las ganancias quedarán en 0.', 'info');
+        return;
+      }
       showStatus('✅ Archivo de costos cargado: ' + Object.keys(datosCostos).length + ' productos', 'success');
       verificarArchivosCargados();
     } catch (err) {
@@ -114,18 +145,22 @@ function cargarArchivoCostos(e) {
 }
 
 function verificarArchivosCargados() {
-  if (datosVentas.length > 0 && Object.keys(datosCostos).length > 0) {
+  // Procesar con lo que haya: si falta el archivo de costos se analiza
+  // igual avisando que ganancia/margen quedan en cero.
+  if (datosVentas.length > 0) {
+    if (!Object.keys(datosCostos).length) {
+      showStatus('⚠️ Ventas cargadas sin archivo de costos: ganancia y margen quedan en 0. Subí también el reporte de costos para el análisis completo.', 'info');
+    }
     procesarDatos();
   }
 }
 
 function procesarDatos() {
+  // datosVentas ya está en campos canónicos (ver cargarArchivoVentas)
   datosCombinados = datosVentas.map(venta => {
-    // colDe (comun.js): acepta headers de Tango y de los Excel que
-    // este portal exporta, para poder re-subir un archivo descargado.
-    const codigo = String(colDe(venta, ['Cód. Artículo', 'Cod. Artículo', 'Código'])).trim();
-    const cantidad = parseNumeroAR(venta['Cantidad']);
-    const totalVenta = parseNumeroAR(colDe(venta, ['Total', 'Total ($)']));
+    const codigo = venta.codigo;
+    const cantidad = venta.cantidad;
+    const totalVenta = venta.total;
     const precioVentaUnit = cantidad > 0 ? totalVenta / cantidad : 0;
     
     const precioCostoUnit = datosCostos[codigo] || 0;
@@ -133,13 +168,10 @@ function procesarDatos() {
     const ganancia = totalVenta - totalCosto;
     const margen = totalVenta > 0 ? (ganancia / totalVenta) * 100 : 0;
     
-    // Conversión de fecha unificada en ../js/comun.js
-    const fecha = parseFechaISO(colDe(venta, ['Fecha de emisión', 'Fecha de emision', 'Fecha']));
-    
     return {
       codigo: codigo,
-      descripcion: venta['Descripción'] || '',
-      clasificacion: venta['Clasificación'] || venta['Clasificacion'] || '',
+      descripcion: venta.descripcion,
+      clasificacion: venta.clasificacion,
       cantidad: cantidad,
       precioVentaUnit: precioVentaUnit,
       precioCostoUnit: precioCostoUnit,
@@ -147,8 +179,8 @@ function procesarDatos() {
       totalCosto: totalCosto,
       ganancia: ganancia,
       margen: margen,
-      cliente: String(colDe(venta, ['Razón Social', 'Razon Social', 'Cliente'])).trim(),
-      fecha: fecha
+      cliente: venta.cliente,
+      fecha: venta.fecha
     };
   });
   
@@ -427,6 +459,10 @@ function renderChart(id, type, data, horizontal = false) {
 
 window.exportarExcelDashboard = async function() {
   if (!libreriaLista('ExcelJS')) return;
+  if (!datosCombinados.length) {
+    alert('No hay datos para exportar. Subí primero los archivos de ventas y costos.');
+    return;
+  }
   try {
     const workbook = new ExcelJS.Workbook();
     const sheet = workbook.addWorksheet('Análisis Costos');

@@ -124,6 +124,38 @@
     return '';
   };
 
+  // Texto normalizado (sin acentos, minúsculas) para comparar encabezados
+  window.normTxt = function (v) {
+    return String(v == null ? '' : v)
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase().replace(/\s+/g, ' ').trim();
+  };
+
+  // Buscador universal de columnas: prueba candidatos normalizados
+  // (coincidencia exacta primero, luego por inclusión) y permite excluir
+  // falsos amigos. Ej: colDeSmart(row, ['Total', 'Total ($)'], ['total costos'])
+  window.colDeSmart = function (row, candidatos, excluir) {
+    const nt = window.normTxt;
+    const excl = (excluir || []).map(nt);
+    const clavesNorm = Object.keys(row).map((k) => ({ k, n: nt(k) }));
+    const valorEn = (k) => {
+      const v = row[k];
+      return (v !== undefined && v !== null && String(v).trim() !== '') ? v : '';
+    };
+    for (const c of candidatos) {
+      const cn = nt(c);
+      const hit = clavesNorm.find((x) => x.n === cn && !excl.includes(x.n));
+      if (hit) { const v = valorEn(hit.k); if (v !== '') return v; }
+    }
+    for (const c of candidatos) {
+      const cn = nt(c);
+      if (!cn) continue;
+      const hit = clavesNorm.find((x) => x.n.includes(cn) && !excl.some((e) => x.n.includes(e)));
+      if (hit) { const v = valorEn(hit.k); if (v !== '') return v; }
+    }
+    return '';
+  };
+
   window.fmtMiles = function (n, decimales = 2) {
     return Number(n || 0).toLocaleString('es-AR', { maximumFractionDigits: decimales });
   };
@@ -292,6 +324,38 @@
   window.ocultarCarga = function () {
     if (overlayCarga) overlayCarga.classList.remove('visible');
   };
+
+  // ============================================
+  // MAPEADOR UNIVERSAL DE FILA DE VENTA
+  // Una sola implementación para las páginas Ventas y Costos: reconoce
+  // los reportes de Tango, la planilla maestra y los Excel que este
+  // portal exporta ('Producto', 'Total Ventas', 'Litros/Unidad', etc.).
+  // ============================================
+  window.filaVenta = function (row) {
+    const col = window.colDeSmart, num = window.parseNumeroAR, iso = window.parseFechaISO;
+    const descAdic = num(col(row,
+      ['Litros/Unidad', 'Litros por Unidad', 'Descripción Adicional', 'Desc. Adicional'], []));
+    const litrosBruto = col(row, ['Litros Totales', 'Litros'], []);
+    const litrosExplicito = litrosBruto === '' ? NaN : Number(litrosBruto);
+    const cantidad = num(col(row, ['Cantidad', 'Unidades'], []));
+    const total = num(col(row,
+      ['Total ($)', 'Total $', 'Facturación ($)', 'Facturación', 'Importe Total', 'Total Ventas', 'Total'], 
+      ['total costos', 'total costo', 'precio venta unit', 'precio costo unit', 'margen %', '% del total']));
+    return {
+      codigo: String(col(row, ['Cód. Artículo', 'Cod. Artículo', 'Código de artículo', 'Código'], [])).trim(),
+      descripcion: String(col(row, ['Descripción', 'Producto'], [])),
+      descAdicional: descAdic,
+      cantidad: cantidad,
+      litros: isFinite(litrosExplicito) ? litrosExplicito : descAdic * cantidad,
+      total: total,
+      cliente: String(col(row, ['Razón Social', 'Razon Social', 'Cliente'], [])).trim(),
+      clasificacion: String(col(row, ['Clasificación'], [])).trim(),
+      fecha: iso(col(row, ['Fecha de emisión', 'Fecha de emision', 'Fecha'], [])) || '',
+      tipo: String(col(row, ['Tipo de comprobante', 'Tipo Comp.', 'Tipo de Comp.', 'Tipo'], [])).trim(),
+      nroComprobante: String(col(row, ['Nro. comprobante', 'Nro. comp.', 'Nro. Comp.', 'N_COMP', 'Nro Comp.'], [])).trim()
+    };
+  };
+
 
   // ============================================
   // LECTURA DE EXCEL EN WEB WORKER (U5)
