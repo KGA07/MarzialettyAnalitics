@@ -83,7 +83,7 @@ function cargarArchivoCostos(e) {
       // Prioridad: última compra -> reposición -> standard (igual que el Dashboard)
       datosCostos = {};
       costosRaw.forEach(row => {
-        const codigo = String(row['Código de artículo'] || '').trim();
+        const codigo = String(colDe(row, ['Código de artículo', 'Código'])).trim();
         const precioCosto =
           parseNumeroAR(row['Importe moneda corriente última compra']) ||
           parseNumeroAR(row['Importe reposición']) ||
@@ -110,9 +110,11 @@ function verificarArchivosCargados() {
 
 function procesarDatos() {
   datosCombinados = datosVentas.map(venta => {
-    const codigo = String(venta['Cód. Artículo'] || '').trim();
+    // colDe (comun.js): acepta headers de Tango y de los Excel que
+    // este portal exporta, para poder re-subir un archivo descargado.
+    const codigo = String(colDe(venta, ['Cód. Artículo', 'Cod. Artículo', 'Código'])).trim();
     const cantidad = parseNumeroAR(venta['Cantidad']);
-    const totalVenta = parseNumeroAR(venta['Total']);
+    const totalVenta = parseNumeroAR(colDe(venta, ['Total', 'Total ($)']));
     const precioVentaUnit = cantidad > 0 ? totalVenta / cantidad : 0;
     
     const precioCostoUnit = datosCostos[codigo] || 0;
@@ -121,12 +123,12 @@ function procesarDatos() {
     const margen = totalVenta > 0 ? (ganancia / totalVenta) * 100 : 0;
     
     // Conversión de fecha unificada en ../js/comun.js
-    const fecha = parseFechaISO(venta['Fecha de emisión']);
+    const fecha = parseFechaISO(colDe(venta, ['Fecha de emisión', 'Fecha de emision', 'Fecha']));
     
     return {
       codigo: codigo,
       descripcion: venta['Descripción'] || '',
-      clasificacion: venta['Clasificación'] || '',
+      clasificacion: venta['Clasificación'] || venta['Clasificacion'] || '',
       cantidad: cantidad,
       precioVentaUnit: precioVentaUnit,
       precioCostoUnit: precioCostoUnit,
@@ -134,7 +136,7 @@ function procesarDatos() {
       totalCosto: totalCosto,
       ganancia: ganancia,
       margen: margen,
-      cliente: venta['Razón Social'] || '',
+      cliente: String(colDe(venta, ['Razón Social', 'Razon Social', 'Cliente'])).trim(),
       fecha: fecha
     };
   });
@@ -483,7 +485,23 @@ window.exportarExcelDashboard = async function() {
           registros: datosCombinados, campoFila: 'Cliente',
           valores: [{ header: 'Total Ventas', clave: 'totalVenta', func: 'sum' }]
         }
-      ]
+      ],
+      indicadores: (() => {
+        const sum = (k) => datosCombinados.reduce((a, r) => a + (r[k] || 0), 0);
+        const ventas = sum('totalVenta');
+        const ganancia = sum('ganancia');
+        const fechas = datosCombinados.map(r => r.fecha).filter(Boolean).sort();
+        return [
+          { k: 'Ventas totales ($)', v: Math.round(ventas * 100) / 100 },
+          { k: 'Costos totales ($)', v: Math.round(sum('totalCosto') * 100) / 100 },
+          { k: 'Ganancia ($)', v: Math.round(ganancia * 100) / 100 },
+          { k: 'Margen (%)', v: ventas > 0 ? Math.round(ganancia / ventas * 1000) / 10 : 0 },
+          { k: 'Registros', v: datosCombinados.length },
+          { k: 'Productos únicos', v: new Set(datosCombinados.map(r => r.codigo)).size },
+          { k: 'Clientes únicos', v: new Set(datosCombinados.map(r => r.cliente)).size },
+          { k: 'Período', v: fechas.length ? (fechas[0] + ' a ' + fechas[fechas.length - 1]) : '-' }
+        ];
+      })()
     });
     descargarBlob(blob, 'Costos_Dashboard.xlsx');
   } catch (err) {

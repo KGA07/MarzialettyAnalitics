@@ -168,7 +168,7 @@
         '<c:crossAx val="' + a2 + '"/><c:crosses val="autoZero"/><c:auto val="1"/>' +
         '<c:lblAlgn val="ctr"/><c:lblOffset val="100"/><c:noMultiLvlLbl val="0"/></c:catAx>' +
         '<c:valAx><c:axId val="' + a2 + '"/><c:scaling><c:orientation val="minMax"/></c:scaling>' +
-        '<c:delete val="0"/><c:axPos val="l"/><c:majorGridlines/><c:numFmt formatCode="General" sourceLinked="1"/>' +
+        '<c:delete val="0"/><c:axPos val="l"/><c:majorGridlines/><c:numFmt formatCode="#,##0" sourceLinked="0"/>' +
         '<c:majorTickMark val="out"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/>' +
         '<c:crossAx val="' + a1 + '"/><c:crosses val="autoZero"/></c:valAx>';
     }
@@ -419,6 +419,20 @@
       overrides.push(['xl/worksheets/sheetX' + n + '.xml',
         'application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml']);
       return path;
+    }
+
+    // --- HOJA DE INDICADORES (resumen legible en cualquier equipo) ---
+    if (plan.indicadores && plan.indicadores.length) {
+      const pathInd = await crearHoja('Indicadores');
+      const filasInd = ['<row r="1">' + celdaTexto('A1', 'INDICADORES') + '</row>'];
+      plan.indicadores.forEach((ind, i) => {
+        const r = i + 3;
+        const celdaValor = typeof ind.v === 'number' && isFinite(ind.v)
+          ? celdaNum('B' + r, ind.v)
+          : celdaTexto('B' + r, String(ind.v == null ? '' : ind.v));
+        filasInd.push('<row r="' + r + '">' + celdaTexto('A' + r, ind.k) + celdaValor + '</row>');
+      });
+      zip.file(pathInd, xmlHoja(filasInd.join('')));
     }
 
     // --- HOJA DE DATOS DE GRÁFICOS ---

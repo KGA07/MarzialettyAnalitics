@@ -77,18 +77,20 @@ function parseNumber(val) {
 
 function procesarDatos(json) {
   datosStock = json.map(row => {
-    const codigo = String(row['COD_ARTIC'] || row['Cód. Artículo'] || '').trim();
-    const descripcion = String(row['DES_ARTIC'] || row['Descripción'] || '');
+    // colDe (comun.js): acepta headers de Tango y de los Excel que
+    // este portal exporta, para poder re-subir un archivo descargado.
+    const codigo = String(colDe(row, ['COD_ARTIC', 'Cód. Artículo', 'Código'])).trim();
+    const descripcion = String(colDe(row, ['DES_ARTIC', 'Descripción']));
     const fechaSalAnt = parseDate(row['FEC_SALANT']);
     const saldoAnte = parseNumber(row['SALDO_ANTE']);
-    const fechaMov = parseDate(row['FECHA_MOV']);
-    const tipoComp = String(row['T_COMP'] || '').trim();
-    const nroComp = String(row['N_COMP'] || '').trim();
-    const deposito = String(row['COD_DEP'] || '').trim();
-    const origen = String(row['ORIGEN'] || '').trim();
-    const entrada = parseNumber(row['ENTRADA']);
-    const salida = parseNumber(row['SALIDA']);
-    const saldo = parseNumber(row['SALDO']);
+    const fechaMov = parseDate(colDe(row, ['FECHA_MOV', 'Fecha']));
+    const tipoComp = String(colDe(row, ['T_COMP', 'Tipo Comp.'])).trim();
+    const nroComp = String(colDe(row, ['N_COMP', 'Nro Comp.', 'Nro. comprobante', 'Nro. comp'])).trim();
+    const deposito = String(colDe(row, ['COD_DEP', 'Depósito'])).trim();
+    const origen = String(colDe(row, ['ORIGEN', 'Origen'])).trim();
+    const entrada = parseNumber(colDe(row, ['ENTRADA', 'Entrada']));
+    const salida = parseNumber(colDe(row, ['SALIDA', 'Salida']));
+    const saldo = parseNumber(colDe(row, ['SALDO', 'Saldo']));
     const um = String(row['UM'] || '');
     
     return {
@@ -434,7 +436,27 @@ window.exportarExcelDashboard = async function() {
           registros: datosFiltrados, campoFila: 'Tipo Comp.',
           valores: [{ header: 'Entrada', clave: 'entrada', func: 'count' }]
         }
-      ]
+      ],
+      indicadores: (() => {
+        const sum = (k) => datosFiltrados.reduce((a, r) => a + (r[k] || 0), 0);
+        // Saldo final: último movimiento por código+depósito
+        const ultimos = {};
+        datosFiltrados.forEach(r => {
+          const k2 = r.codigo + '|' + r.deposito;
+          if (!ultimos[k2] || (r.fecha && r.fecha > (ultimos[k2].fecha || ''))) ultimos[k2] = r;
+        });
+        const saldoFinal = Object.values(ultimos).reduce((a, r) => a + (r.saldo || 0), 0);
+        const fechas = datosFiltrados.map(r => r.fecha).filter(Boolean).sort();
+        return [
+          { k: 'Movimientos', v: datosFiltrados.length },
+          { k: 'Entradas (unidades)', v: Math.round(sum('entrada') * 100) / 100 },
+          { k: 'Salidas (unidades)', v: Math.round(sum('salida') * 100) / 100 },
+          { k: 'Saldo final (unidades)', v: Math.round(saldoFinal * 100) / 100 },
+          { k: 'Depósitos', v: new Set(datosFiltrados.map(r => r.deposito)).size },
+          { k: 'Artículos únicos', v: new Set(datosFiltrados.map(r => r.codigo)).size },
+          { k: 'Período', v: fechas.length ? (fechas[0] + ' a ' + fechas[fechas.length - 1]) : '-' }
+        ];
+      })()
     });
     descargarBlob(blob, 'Stock_Dashboard.xlsx');
   } catch (err) {

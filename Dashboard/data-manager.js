@@ -286,12 +286,14 @@ const DataManager = (() => {
   function aMovimientos(aoa, filaCab) {
     const headers = aoa[filaCab];
     const c = {
-      codigo: buscarCol(headers, ['cod_artic']),
+      // Candidatos ampliados: también los Excel que este portal exporta
+      // (round-trip: descargar de Stock y volver a subir al Dashboard).
+      codigo: buscarCol(headers, ['cod_artic', 'codigo', 'cod. articulo']),
       descripcion: buscarCol(headers, ['des_artic', 'descripcion']),
-      fecha: buscarCol(headers, ['fecha_mov']),
-      tComp: buscarCol(headers, ['t_comp']),
-      nroComp: buscarCol(headers, ['n_comp']),
-      codDep: buscarCol(headers, ['cod_dep']),
+      fecha: buscarCol(headers, ['fecha_mov', 'fecha']),
+      tComp: buscarCol(headers, ['t_comp', 'tipo comp', 'tipo de comprobante']),
+      nroComp: buscarCol(headers, ['n_comp', 'nro comp', 'nro. comprobante']),
+      codDep: buscarCol(headers, ['cod_dep', 'deposito']),
       origen: buscarCol(headers, ['origen']),
       entrada: buscarCol(headers, ['entrada']),
       salida: buscarCol(headers, ['salida']),

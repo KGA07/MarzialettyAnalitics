@@ -65,26 +65,29 @@ function handleFile(e) {
 
 function procesarDatos(json) {
   datosOriginales = json.map(row => {
-    const descAdic = parseNumeroAR(row['Descripción Adicional'] || row['Descripcion Adicional']);
+    // colDe (comun.js): acepta headers de Tango y de los Excel que
+    // este portal exporta, para poder re-subir un archivo descargado.
+    const descAdic = parseNumeroAR(colDe(row, ['Descripción Adicional', 'Descripcion Adicional', 'Litros/Unidad']));
     const cantidad = parseNumeroAR(row['Cantidad']);
-    const total = parseNumeroAR(row['Total']);
+    const total = parseNumeroAR(colDe(row, ['Total', 'Total ($)']));
     // Litros explícitos del archivo si existen; si no, envase x cantidad
-    const litrosExplicito = Number(row['Litros Totales'] ?? row['Litros']);
+    const litrosBruto = colDe(row, ['Litros Totales', 'Litros']);
+    const litrosExplicito = litrosBruto === '' ? NaN : Number(litrosBruto);
     // Conversión de fecha unificada en ../js/comun.js
-    const fecha = parseFechaISO(row['Fecha de emisión'] || row['Fecha de emision']);
+    const fecha = parseFechaISO(colDe(row, ['Fecha de emisión', 'Fecha de emision', 'Fecha']));
 
     return {
-      codigo: row['Cód. Artículo'] || row['Cod. Artículo'] || '',
+      codigo: String(colDe(row, ['Cód. Artículo', 'Cod. Artículo', 'Código'])).trim(),
       descripcion: row['Descripción'] || '',
       descAdicional: descAdic,
       cantidad: cantidad,
       litros: isFinite(litrosExplicito) ? litrosExplicito : descAdic * cantidad,
       total: total,
-      cliente: row['Razón Social'] || row['Razon Social'] || '',
+      cliente: String(colDe(row, ['Razón Social', 'Razon Social', 'Cliente'])).trim(),
       clasificacion: row['Clasificación'] || row['Clasificacion'] || '',
       fecha: fecha,
-      tipo: row['Tipo de comprobante'] || '',
-      nroComprobante: row['Nro. comprobante'] || row['Nro. comp'] || ''
+      tipo: String(colDe(row, ['Tipo de comprobante', 'Tipo'])).trim(),
+      nroComprobante: String(colDe(row, ['Nro. comprobante', 'Nro. comp', 'Nro Comp.'])).trim()
     };
   }).filter(r => r.descripcion);
   
@@ -411,7 +414,22 @@ window.exportarExcelDashboard = async function() {
           registros: datosFiltrados, campoFila: 'Clasificación',
           valores: [{ header: 'Cantidad', clave: 'cantidad', func: 'sum' }, { header: 'Litros Totales', clave: 'litros', func: 'sum' }]
         }
-      ]
+      ],
+      indicadores: (() => {
+        const sum = (k) => datosFiltrados.reduce((a, r) => a + (r[k] || 0), 0);
+        const totalVentas = sum('total');
+        const fechas = datosFiltrados.map(r => r.fecha).filter(Boolean).sort();
+        return [
+          { k: 'Ventas totales ($)', v: Math.round(totalVentas * 100) / 100 },
+          { k: 'Litros totales', v: Math.round(sum('litros') * 100) / 100 },
+          { k: 'Unidades vendidas', v: Math.round(sum('cantidad') * 100) / 100 },
+          { k: 'Registros', v: datosFiltrados.length },
+          { k: 'Ticket promedio ($)', v: datosFiltrados.length ? Math.round(totalVentas / datosFiltrados.length * 100) / 100 : 0 },
+          { k: 'Clientes únicos', v: new Set(datosFiltrados.map(r => r.cliente)).size },
+          { k: 'Productos únicos', v: new Set(datosFiltrados.map(r => r.codigo)).size },
+          { k: 'Período', v: fechas.length ? (fechas[0] + ' a ' + fechas[fechas.length - 1]) : '-' }
+        ];
+      })()
     });
     descargarBlob(blob, 'Ventas_Dashboard.xlsx');
   } catch (err) {

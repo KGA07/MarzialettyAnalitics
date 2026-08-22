@@ -113,6 +113,17 @@
     return isFinite(n) ? n : 0;
   };
 
+  // Devuelve el primer valor no vacío de la fila probando varios encabezados.
+  // Así los módulos aceptan tanto los Excel de Tango como los que este
+  // portal exporta (round-trip: descargar y volver a subir).
+  window.colDe = function (row, aliases) {
+    for (let i = 0; i < aliases.length; i++) {
+      const v = row[aliases[i]];
+      if (v !== undefined && v !== null && String(v).trim() !== '') return v;
+    }
+    return '';
+  };
+
   window.fmtMiles = function (n, decimales = 2) {
     return Number(n || 0).toLocaleString('es-AR', { maximumFractionDigits: decimales });
   };
