@@ -499,15 +499,15 @@
           if (g.categorias[r] != null) cs += celdaTexto('A' + (filaCursor + 1 + r), g.categorias[r]);
           series.forEach((s, si) => {
             const v = s.datos[r];
-            if (v != null) cs += celdaNum(colLetra(2 + si) + (filaCursor + 1 + r), v);
+            if (v != null) cs += celdaNum(colLetra(1 + si) + (filaCursor + 1 + r), v);
           });
           filas.push('<row r="' + (filaCursor + 1 + r) + '">' + cs + '</row>');
         }
         const nomHoja = "'" + (plan.hojaDatosGraficos || 'Datos Gráficos') + "'";
         g._refCat = nomHoja + '!$A$' + (filaCursor + 1) + ':$A$' + (filaCursor + nFilas);
         g._refsVal = series.map((_, si) =>
-          nomHoja + '!$' + colLetra(2 + si - 1) + '$' + (filaCursor + 1) + ':$' + colLetra(2 + si - 1) + '$' + (filaCursor + nFilas));
-        g._refsNombre = series.map((_, si) => nomHoja + '!$' + colLetra(2 + si - 1) + '$' + filaCursor);
+          nomHoja + '!$' + colLetra(1 + si) + '$' + (filaCursor + 1) + ':$' + colLetra(1 + si) + '$' + (filaCursor + nFilas));
+        g._refsNombre = series.map((_, si) => nomHoja + '!$' + colLetra(1 + si) + '$' + filaCursor);
         filaCursor += nFilas + 3;
       });
       zip.file(pathDatos, xmlHoja(filas.join('')));
