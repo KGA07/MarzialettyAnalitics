@@ -204,14 +204,14 @@ function procesarDatos(json) {
   datosStock = json.map(row => {
     // colDe (comun.js): acepta headers de Tango y de los Excel que
     // este portal exporta, para poder re-subir un archivo descargado.
-    const codigo = String(colDe(row, ['COD_ARTIC', 'Cód. Artículo', 'Código'])).trim();
-    const descripcion = String(colDe(row, ['DES_ARTIC', 'Descripción']));
+    const codigo = String(colDe(row, ['COD_ARTICU', 'COD_ARTIC', 'Cód. Artículo', 'Código'])).trim();
+    const descripcion = String(colDe(row, ['DESCRIP', 'DES_ARTIC', 'Descripción']));
     const fechaSalAnt = parseDate(row['FEC_SALANT']);
     const saldoAnte = parseNumber(row['SALDO_ANTE']);
     const fechaMov = parseDate(colDe(row, ['FECHA_MOV', 'Fecha']));
     const tipoComp = String(colDe(row, ['T_COMP', 'Tipo Comp.'])).trim();
     const nroComp = String(colDe(row, ['N_COMP', 'Nro Comp.', 'Nro. comprobante', 'Nro. comp'])).trim();
-    const deposito = String(colDe(row, ['COD_DEP', 'Depósito'])).trim();
+    const deposito = String(colDe(row, ['NOM_DEPOSI', 'COD_DEPOSI', 'COD_DEP', 'Depósito'])).trim();
     const origen = String(colDe(row, ['ORIGEN', 'Origen'])).trim();
     const entrada = parseNumber(colDe(row, ['ENTRADA', 'Entrada']));
     const salida = parseNumber(colDe(row, ['SALIDA', 'Salida']));
