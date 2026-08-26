@@ -11,7 +11,7 @@
   // ============================================
   // IDENTIDAD DE BUILD (la usa el export, el PDF y el chip visual)
   // ============================================
-  window.MA_VERSION = '3.4';
+  window.MA_VERSION = '3.5';
   window.MA_BUILD = 'ago 2026';
 
   // Chip discreto de versión en pantalla (no se imprime).
@@ -208,12 +208,33 @@
     return '';
   };
 
-  window.fmtMiles = function (n, decimales = 2) {
-    return Number(n || 0).toLocaleString('es-AR', { maximumFractionDigits: decimales });
+  // Formateadores: respetan moneda y decimales elegidos en Configuración (B3).
+  // Con las preferencias por defecto el resultado es idéntico al histórico.
+  window.fmtMiles = function (n, decimales) {
+    let d = decimales;
+    if (d === undefined || d === null) {
+      try { d = (window.MA_Prefs && MA_Prefs.get('decimales')) ?? 2; } catch (e) { d = 2; }
+    }
+    return Number(n || 0).toLocaleString('es-AR', { maximumFractionDigits: d });
   };
 
-  window.fmtMoneda = function (n, decimales = 2) {
-    return '$' + fmtMiles(n, decimales);
+  window.fmtMoneda = function (n, decimales) {
+    let simb = '$';
+    try { simb = (window.MA_Prefs && MA_Prefs.get('moneda')) || '$'; } catch (e) { /* noop */ }
+    return simb + fmtMiles(n, decimales);
+  };
+
+  // Nombre del negocio para informes (B1): default "Marzialetty"
+  window.maNombreNegocio = function () {
+    try { return (window.MA_Prefs && MA_Prefs.get('negocio')) || 'Marzialetty'; }
+    catch (e) { return 'Marzialetty'; }
+  };
+
+  // Nombre de archivo con prefijo opcional (B6)
+  window.maNombreArchivo = function (base) {
+    let prefijo = '';
+    try { prefijo = ((window.MA_Prefs && MA_Prefs.get('excelPrefijo')) || '').trim(); } catch (e) { /* noop */ }
+    return prefijo ? (prefijo + '_' + base) : base;
   };
 
   // --------------------------------------------
@@ -245,6 +266,7 @@
 
   // --------------------------------------------
   // DESCARGA DE BLOB (Excel/PDF) unificada
+  // Cada export queda anotado en el registro de actividad (E3)
   // --------------------------------------------
   window.descargarBlob = function (blob, nombreArchivo) {
     const url = URL.createObjectURL(blob);
@@ -255,6 +277,11 @@
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
+    try {
+      if (window.Persistencia && Persistencia.registrarLog) {
+        Persistencia.registrarLog('Export', String(nombreArchivo || 'archivo'));
+      }
+    } catch (e) { /* el log nunca rompe la descarga */ }
   };
 
   // --------------------------------------------
@@ -417,6 +444,14 @@
   // ============================================
   window.leerExcelGrande = function (file, enFase) {
     enFase = enFase || function () {};
+    const anotar = (ok, extra) => {
+      try {
+        if (window.Persistencia && Persistencia.registrarLog) {
+          Persistencia.registrarLog(ok ? 'Importación' : 'Error de importación',
+            '"' + file.name + '"' + (extra ? ' · ' + extra : ''));
+        }
+      } catch (e) { /* noop */ }
+    };
     return new Promise((resolve, reject) => {
       let worker = null;
       try {
@@ -437,23 +472,31 @@
                 nombre,
                 aoa: XLSX.utils.sheet_to_json(wb.Sheets[nombre], { header: 1, raw: true, defval: null })
               }));
+              anotar(true, hojas.length + (hojas.length === 1 ? ' hoja' : ' hojas'));
               resolve({ hojas });
-            } catch (err) { reject(err); }
+            } catch (err) { anotar(false); reject(err); }
           }, 30);
           return;
         }
         enFase('Leyendo "' + file.name + '" en segundo plano...', null);
         worker.onmessage = (ev) => {
           worker.terminate();
-          if (ev.data && ev.data.ok) resolve({ hojas: ev.data.hojas });
-          else reject(new Error(ev.data && ev.data.error ? ev.data.error : 'Error desconocido del lector.'));
+          if (ev.data && ev.data.ok) {
+            anotar(true, ev.data.hojas.length + (ev.data.hojas.length === 1 ? ' hoja' : ' hojas'));
+            resolve({ hojas: ev.data.hojas });
+          }
+          else {
+            anotar(false);
+            reject(new Error(ev.data && ev.data.error ? ev.data.error : 'Error desconocido del lector.'));
+          }
         };
         worker.onerror = (ev) => {
           worker.terminate();
+          anotar(false);
           reject(new Error('El lector en segundo plano falló: ' + (ev.message || 'error')));
         };
         worker.postMessage({ buffer }, [buffer]);
-      }).catch(reject);
+      }).catch((e) => { anotar(false); reject(e); });
     });
   };
 

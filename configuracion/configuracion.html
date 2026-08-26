@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <script>document.documentElement.dataset.theme=(function(){try{return localStorage.getItem("ma_tema")}catch(e){return null}})()||(window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");</script>
+  <script>(function(){var p=null;try{p=JSON.parse(localStorage.getItem("ma_prefs_v1")||"null")}catch(e){}var t=(p&&p.tema)||(function(){try{return localStorage.getItem("ma_tema")}catch(e){return null}})();var d=document.documentElement;d.dataset.theme=t||(window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");if(p){if(p.tamanoLetra&&p.tamanoLetra!==100)d.style.fontSize=p.tamanoLetra+"%";if(p.altoContraste)d.classList.add("ma-alto-contraste");if(p.reducirAnimaciones)d.classList.add("ma-sin-anim");}})();</script>
   <title>Configuración - Marzialetty Analitic</title>
-  <meta name="description" content="Preferencias del portal: tema claro u oscuro, comportamiento al iniciar las secciones y administración de los datos guardados en tu navegador. Nada sale de tu equipo.">
+  <meta name="description" content="Preferencias del portal: tema, tamaño de letra, copias de seguridad, identidad de informes, asistente IA y administración de los datos guardados en tu navegador. Nada sale de tu equipo.">
   <meta property="og:title" content="Configuración · Marzialetty Analitic">
-  <meta property="og:description" content="Tema, preferencias de inicio y gestión de los datos guardados en el navegador.">
+  <meta property="og:description" content="Tema, copias de seguridad, preferencias de informes y gestión de los datos guardados en el navegador.">
   <meta property="og:type" content="website">
   <link rel="icon" type="image/svg+xml" href="../favicon.svg">
   <link rel="manifest" href="/manifest.webmanifest">
@@ -57,13 +57,37 @@
       <p>Preferencias del portal y administración de los datos que quedan guardados en este navegador. Tus archivos no se suben a ningún servidor.</p>
     </div>
 
+    <!-- ============ ESTADO DEL SISTEMA (E1/E2/E5) ============ -->
+    <div class="card">
+      <div class="section-title">
+        <span class="icon">🩺</span>
+        Estado del sistema
+      </div>
+      <p class="cfg-hint">Diagnóstico rápido del portal. Si algo no se ve como debería ("no aparece lo nuevo"), mirá acá o usá "Forzar actualización".</p>
+      <div id="cfgDiag" aria-live="polite"><div class="cfg-cargando">Consultando estado…</div></div>
+      <div class="filter-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="btnForzarActualizacion">🔄 Forzar actualización</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="btnReportarProblema">🐞 Reportar un problema</button>
+      </div>
+    </div>
+
+    <!-- ============ DATOS GUARDADOS (A3/A4/A5/A6/A7/A9/C4) ============ -->
     <div class="card">
       <div class="section-title">
         <span class="icon">💾</span>
         Datos guardados en este navegador
       </div>
       <p class="cfg-hint">Cuando cargás un archivo en Ventas, Costos o Stock queda guardado acá para poder recuperarlo tras recargar la página. El Dashboard guarda sus datos por su cuenta. Podés liberar espacio cuando quieras.</p>
-      <div id="cfgEstado"></div>
+      <div id="cfgEstado" aria-live="polite"></div>
+
+      <div class="cfg-cuota" id="cfgCuota" hidden>
+        <div class="cuota-texto" id="cuotaTexto"></div>
+        <div class="cuota-barra" role="progressbar" aria-label="Espacio usado del total disponible">
+          <div class="cuota-llenado" id="cuotaLlenado"></div>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm cfg-btn-persistir" id="btnPersistir" title="Le pide al navegador marcar estos datos como persistentes para que nunca los borre por falta de espacio."></button>
+      </div>
+
       <div class="storage-grid" id="storageGrid"></div>
       <div class="filter-actions">
         <button type="button" class="btn btn-secondary btn-sm" id="btnRefrescar">🔄 Actualizar</button>
@@ -71,6 +95,144 @@
       </div>
     </div>
 
+    <!-- ============ COPIAS DE SEGURIDAD (A1/A2/G2) ============ -->
+    <div class="card">
+      <div class="section-title">
+        <span class="icon">🗄️</span>
+        Copias de seguridad
+      </div>
+      <p class="cfg-hint">Descargá TODO lo guardado (ventas, stock, costos, Dashboard, chats y preferencias) en un solo archivo .json para mudarte de computadora o guardar un respaldo. Después podés restaurarlo acá mismo.</p>
+      <div class="filter-actions">
+        <button type="button" class="btn btn-primary btn-sm" id="btnBackupExportar">⬇️ Descargar copia completa</button>
+        <label class="btn btn-primary btn-sm cfg-btn-archivo" for="inputBackupImportar">⬆️ Restaurar copia<input type="file" id="inputBackupImportar" accept=".json,application/json" hidden></label>
+      </div>
+      <details class="cfg-detalle-prefs">
+        <summary>Solo las preferencias (sin datos pesados)</summary>
+        <p class="cfg-hint">Ideal para replicar tus ajustes (tema, negocio de los informes, asistente, etc.) en otra máquina.</p>
+        <div class="filter-actions">
+          <button type="button" class="btn btn-secondary btn-sm" id="btnPrefsExportar">⬇️ Descargar preferencias</button>
+          <label class="btn btn-secondary btn-sm cfg-btn-archivo" for="inputPrefsImportar">⬆️ Cargar preferencias<input type="file" id="inputPrefsImportar" accept=".json,application/json" hidden></label>
+          <button type="button" class="btn btn-danger btn-sm" id="btnPrefsRestablecer">↺ Volver a valores iniciales</button>
+        </div>
+      </details>
+    </div>
+
+    <!-- ============ PREFERENCIAS DE INFORMES (B1/B2/B3/B4/B5/B6) ============ -->
+    <div class="card">
+      <div class="section-title">
+        <span class="icon">🧾</span>
+        Informes (PDF y Excel)
+      </div>
+      <p class="cfg-hint">Identidad y formato que llevan los PDF ejecutivos y los exports de Excel generados en cualquier sección.</p>
+
+      <form id="formInformes" onsubmit="return false;">
+        <div class="cfg-campo">
+          <label for="inpNegocio">Nombre del negocio (aparece en los informes)</label>
+          <input type="text" id="inpNegocio" maxlength="40" placeholder="Marzialetty" autocomplete="organization">
+        </div>
+
+        <div class="cfg-campo">
+          <label for="inpLogo">Logo para el encabezado de los PDF (opcional)</label>
+          <div class="cfg-logo-fila">
+            <img id="logoPreview" alt="" hidden>
+            <label class="btn btn-secondary btn-sm cfg-btn-archivo" for="inpLogo">Elegir imagen…<input type="file" id="inpLogo" accept=".png,.jpg,.jpeg,image/png,image/jpeg" hidden></label>
+            <button type="button" class="btn btn-danger btn-sm" id="btnLogoQuitar" hidden>Quitar logo</button>
+          </div>
+        </div>
+
+        <div class="cfg-campo-doble">
+          <div class="cfg-campo">
+            <label for="selMoneda">Moneda</label>
+            <select id="selMoneda">
+              <option value="$">$ · Peso argentino</option>
+              <option value="US$">US$ · Dólar</option>
+              <option value="€">€ · Euro</option>
+              <option value="">Sin símbolo</option>
+            </select>
+          </div>
+          <div class="cfg-campo">
+            <label for="selDecimales">Decimales en importes</label>
+            <select id="selDecimales">
+              <option value="2">2 decimales ($ 1.234,56)</option>
+              <option value="1">1 decimal ($ 1.234,5)</option>
+              <option value="0">Sin decimales ($ 1.234)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="cfg-campo">
+          <label>Filas por página en las tablas</label>
+          <div class="seg-group seg-chico" id="segFilas" role="group" aria-label="Filas por página">
+            <button type="button" data-filas="25">25</button>
+            <button type="button" data-filas="50">50</button>
+            <button type="button" data-filas="100">100</button>
+          </div>
+        </div>
+
+        <fieldset class="cfg-fieldset">
+          <legend>PDF ejecutivo</legend>
+          <label class="cfg-switch"><input type="checkbox" id="swPdfHallazgos"><span class="cfg-slider" aria-hidden="true"></span><span>Incluir hallazgos automáticos</span></label>
+          <label class="cfg-switch"><input type="checkbox" id="swPdfHorizontal"><span class="cfg-slider" aria-hidden="true"></span><span>Orientación horizontal</span></label>
+          <label class="cfg-switch"><input type="checkbox" id="swPdfKpisExtra"><span class="cfg-slider" aria-hidden="true"></span><span>Incluir KPIs secundarios (5.º y 6.º)</span></label>
+        </fieldset>
+
+        <fieldset class="cfg-fieldset">
+          <legend>Excel</legend>
+          <label class="cfg-switch"><input type="checkbox" id="swExcelIndicadores"><span class="cfg-slider" aria-hidden="true"></span><span>Incluir hoja Indicadores</span></label>
+          <label class="cfg-switch"><input type="checkbox" id="swExcelGraficos"><span class="cfg-slider" aria-hidden="true"></span><span>Incluir gráficos</span></label>
+          <div class="cfg-campo cfg-campo-inline">
+            <label for="inpPrefijo">Prefijo de nombre de archivo</label>
+            <input type="text" id="inpPrefijo" maxlength="20" placeholder="(sin prefijo)">
+          </div>
+        </fieldset>
+      </form>
+    </div>
+
+    <!-- ============ ASISTENTE IA (C1/C2/C3/C6 + lista de chats) ============ -->
+    <div class="card">
+      <div class="section-title">
+        <span class="icon">💬</span>
+        Asistente con IA
+      </div>
+      <p class="cfg-hint">Ajustes del chat que conoce tus números. Las conversaciones quedan guardadas en este navegador.</p>
+
+      <div class="cfg-chat-estado">
+        <span class="chat-estado-dot grande" id="dotEstadoIA" title="Verificando conexión..."></span>
+        <span id="txtEstadoIA">Verificando conexión del asistente…</span>
+      </div>
+
+      <div class="cfg-campo-doble">
+        <div class="cfg-campo">
+          <label>Modelo</label>
+          <div class="seg-group seg-chico" id="segModelo" role="group" aria-label="Modelo del asistente">
+            <button type="button" data-modelo="rapido">⚡ Rápido</button>
+            <button type="button" data-modelo="completo">🧠 Completo</button>
+          </div>
+        </div>
+        <div class="cfg-campo">
+          <label>Tono de las respuestas</label>
+          <div class="seg-group seg-chico" id="segTono" role="group" aria-label="Tono de las respuestas">
+            <button type="button" data-tono="resumido">Resumido</button>
+            <button type="button" data-tono="equilibrado">Equilibrado</button>
+            <button type="button" data-tono="detallado">Detallado</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="cfg-campo">
+        <label for="selMemoria">Memoria del asistente (mensajes que recuerda)</label>
+        <select id="selMemoria">
+          <option value="10">10 mensajes (menor consumo)</option>
+          <option value="20">20 mensajes</option>
+          <option value="40">40 mensajes (más contexto)</option>
+        </select>
+      </div>
+
+      <h4 class="cfg-subtitulo">Conversaciones guardadas</h4>
+      <ul class="cfg-lista-chats" id="listaChats"></ul>
+    </div>
+
+    <!-- ============ APARIENCIA (tema + D1/D2/D3) ============ -->
     <div class="card">
       <div class="section-title">
         <span class="icon">🎨</span>
@@ -82,8 +244,24 @@
         <button type="button" data-tema="dark">🌙 Oscuro</button>
         <button type="button" data-tema="sistema">🖥️ Sistema</button>
       </div>
+
+      <div class="cfg-campo" style="margin-top:18px;">
+        <label>Tamaño de letra</label>
+        <div class="seg-group seg-chico" id="segLetra" role="group" aria-label="Tamaño de letra global">
+          <button type="button" data-letra="90">90%</button>
+          <button type="button" data-letra="100">100%</button>
+          <button type="button" data-letra="110">110%</button>
+          <button type="button" data-letra="125">125%</button>
+        </div>
+      </div>
+
+      <div class="cfg-switches-columna">
+        <label class="cfg-switch"><input type="checkbox" id="swAltoContraste"><span class="cfg-slider" aria-hidden="true"></span><span><strong>Alto contraste</strong> — bordes marcados y texto reforzado para visión baja.</span></label>
+        <label class="cfg-switch"><input type="checkbox" id="swReducirAnim"><span class="cfg-slider" aria-hidden="true"></span><span><strong>Reducir animaciones</strong> — apaga transiciones y efectos de carga.</span></label>
+      </div>
     </div>
 
+    <!-- ============ AL INICIAR LAS SECCIONES ============ -->
     <div class="card">
       <div class="section-title">
         <span class="icon">⚡</span>
@@ -106,6 +284,35 @@
       </form>
     </div>
 
+    <!-- ============ REGISTRO DE ACTIVIDAD (E3) ============ -->
+    <div class="card">
+      <div class="section-title">
+        <span class="icon">📋</span>
+        Registro de actividad
+      </div>
+      <p class="cfg-hint">Últimas acciones registradas en este navegador: archivos procesados y archivos exportados.</p>
+      <div id="cfgLog"><div class="cfg-cargando">Sin movimientos todavía.</div></div>
+      <div class="filter-actions">
+        <button type="button" class="btn btn-danger btn-sm" id="btnVaciarLog">Vaciar registro</button>
+      </div>
+    </div>
+
+    <!-- ============ PRIVACIDAD (F2/F3) ============ -->
+    <div class="card">
+      <div class="section-title">
+        <span class="icon">🔐</span>
+        Privacidad
+      </div>
+      <p><strong>Tus datos nunca salen de este equipo.</strong> Los Excel que cargás se procesan y guardan únicamente en este navegador (IndexedDB / almacenamiento local).</p>
+      <p class="cfg-hint">Las únicas conexiones externas del portal son:</p>
+      <ul class="cfg-lista-privacidad">
+        <li><strong>CDN jsdelivr</strong> — descarga las librerías de gráficos y Excel. No recibe ningún dato tuyo.</li>
+        <li><strong>Asistente IA (/api/chat → Groq)</strong> — cuando escribís en el chat viaja el texto de tu pregunta más un resumen numérico de lo que tenés cargado. Nada más, y solo cuando usás el chat.</li>
+      </ul>
+      <label class="cfg-switch cfg-switch-destacada"><input type="checkbox" id="swModoPrivado"><span class="cfg-slider" aria-hidden="true"></span><span><strong>Modo privado temporal</strong> — mientras esté activo, el portal funciona normal pero no guarda nada nuevo hasta que lo apagues.</span></label>
+    </div>
+
+    <!-- ============ ACERCA DE (E4 changelog + D4 atajos) ============ -->
     <div class="card">
       <div class="section-title">
         <span class="icon">ℹ️</span>
@@ -118,9 +325,31 @@
         <li><a href="../stock/stock.html">📦 Stock</a> — movimientos por depósito, entradas vs salidas y saldos.</li>
         <li><a href="../Dashboard/dashboard.html">📊 Dashboard</a> — KPIs ejecutivos con ventas, costos y stock integrados.</li>
       </ul>
+
+      <details class="cfg-details">
+        <summary>Novedades de cada versión</summary>
+        <ul class="cfg-changelog" id="cfgChangelog"></ul>
+      </details>
+
+      <details class="cfg-details">
+        <summary>Atajos de teclado</summary>
+        <table class="cfg-tabla-atajos" aria-label="Atajos de teclado disponibles">
+          <tbody>
+            <tr><td><kbd>Alt</kbd>+<kbd>I</kbd></td><td>Ir a Inicio</td></tr>
+            <tr><td><kbd>Alt</kbd>+<kbd>V</kbd></td><td>Ir a Ventas</td></tr>
+            <tr><td><kbd>Alt</kbd>+<kbd>C</kbd></td><td>Ir a Costos</td></tr>
+            <tr><td><kbd>Alt</kbd>+<kbd>S</kbd></td><td>Ir a Stock</td></tr>
+            <tr><td><kbd>Alt</kbd>+<kbd>D</kbd></td><td>Ir al Dashboard</td></tr>
+            <tr><td><kbd>Alt</kbd>+<kbd>P</kbd></td><td>Ir a Configuración</td></tr>
+          </tbody>
+        </table>
+      </details>
+
       <p class="cfg-nota">Funciona sin conexión una vez cargada (los archivos se procesan en tu navegador). El asistente IA necesita internet.</p>
     </div>
   </div>
+
+  <!-- Modal de vista previa de datasets (A3) y panel de snapshots (A4): se crean por JS -->
 
   <div class="chat-widget">
     <button class="chat-toggle" id="chatToggle" aria-label="Abrir chat">
@@ -151,6 +380,7 @@
   </div>
 
 <script src="../js/comun.js"></script>
+<script src="../js/preferencias.js"></script>
 <script src="../js/persistencia.js"></script>
 <script src="configuracion.js"></script>
   <script src="../js/chat-contextos.js"></script>

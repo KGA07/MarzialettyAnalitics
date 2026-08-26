@@ -215,7 +215,7 @@ function actualizarKPIs() {
 }
 
 let currentPage = 1;
-const itemsPerPage = 100;
+const itemsPerPage = (window.MA_Prefs && MA_Prefs.get('filasPorPagina')) || 100;
 let filasTabla = [];
 
 // Columnas de la tabla, alineadas con los <th> del HTML (para búsqueda/orden)
@@ -559,7 +559,25 @@ window.exportarPDF = function() {
       titulo: 'Top 5 clientes por litros',
       columnas: ['Cliente', 'Litros'],
       filas: topClientes.labels.map((l, i) => [l, fmt(topClientes.values[i]) + ' L'])
-    }
+    },
+    graficos: [
+      {
+        titulo: 'Litros por Clasificación',
+        tipo: 'bar',
+        datos: {
+          labels: litrosPorClas.labels,
+          datasets: [{ label: 'Litros', data: litrosPorClas.values, backgroundColor: '#f1c40f', borderColor: '#e6b800', borderWidth: 2 }]
+        }
+      },
+      {
+        titulo: 'Ventas ($) por Clasificación',
+        tipo: 'doughnut',
+        datos: {
+          labels: ventasPorClas.labels,
+          datasets: [{ data: ventasPorClas.values, backgroundColor: ['#2d3436', '#636e72', '#f1c40f', '#e6b800', '#b2bec3', '#dfe6e9'], borderColor: '#ffffff', borderWidth: 2 }]
+        }
+      }
+    ]
   }).catch(err => {
     console.error(err);
     alert('No se pudo generar el PDF: ' + err.message);

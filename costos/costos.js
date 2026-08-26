@@ -325,7 +325,7 @@ function actualizarKPIs(datos) {
 }
 
 let currentPage = 1;
-const itemsPerPage = 100;
+const itemsPerPage = (window.MA_Prefs && MA_Prefs.get('filasPorPagina')) || 100;
 
 // Columnas de la tabla, alineadas con los <th> del HTML (para búsqueda/orden)
 const CAMPOS_TABLA_COSTOS = [

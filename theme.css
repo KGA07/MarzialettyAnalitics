@@ -173,3 +173,60 @@
 [data-theme="dark"] .chart-empty {
   color: #8fa0a7;
 }
+
+/* ============================================
+   ALTO CONTRASTE (D2) - visión baja
+   Bordes marcados y texto reforzado en ambos temas.
+   Se activa con html.ma-alto-contraste desde Configuración.
+   ============================================ */
+html.ma-alto-contraste body {
+  text-shadow: none;
+}
+
+html.ma-alto-contraste .card,
+html.ma-alto-contraste .kpi-card,
+html.ma-alto-contraste .chart-card,
+html.ma-alto-contraste .module-card,
+html.ma-alto-contraste table th,
+html.ma-alto-contraste table td {
+  border: 2px solid #2d3436 !important;
+}
+
+html.ma-alto-contraste body,
+html.ma-alto-contraste .section-title,
+html.ma-alto-contraste .card-title,
+html.ma-alto-contraste .kpi-value,
+html.ma-alto-contraste table td {
+  color: #111 !important;
+}
+
+html.ma-alto-contraste a,
+html.ma-alto-contraste .nav-link {
+  text-decoration: underline;
+}
+
+html.ma-alto-contraste .btn {
+  border: 2px solid #2d3436 !important;
+  font-weight: 800;
+}
+
+[data-theme="dark"] html.ma-alto-contraste .card,
+[data-theme="dark"] html.ma-alto-contraste .kpi-card,
+[data-theme="dark"] html.ma-alto-contraste .chart-card,
+[data-theme="dark"] html.ma-alto-contraste .module-card,
+[data-theme="dark"] html.ma-alto-contraste table th,
+[data-theme="dark"] html.ma-alto-contraste table td {
+  border-color: #ffffff !important;
+}
+
+[data-theme="dark"] html.ma-alto-contraste body,
+[data-theme="dark"] html.ma-alto-contraste .section-title,
+[data-theme="dark"] html.ma-alto-contraste .card-title,
+[data-theme="dark"] html.ma-alto-contraste .kpi-value,
+[data-theme="dark"] html.ma-alto-contraste table td {
+  color: #ffffff !important;
+}
+
+[data-theme="dark"] html.ma-alto-contraste .btn {
+  border-color: #ffffff !important;
+}

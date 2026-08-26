@@ -16,21 +16,19 @@ if (typeof window.colDe !== 'function') {
 let datosStock = [];
 let datosFiltrados = [];
 let charts = {};
+let tipoArchivo = 'sin-ventas'; // 'sin-ventas' o 'con-ventas'
 
-const IDS_SECCIONES = ['kpiSection', 'chartsSection', 'tableCard'];
-
-function mostrarSecciones() {
-  IDS_SECCIONES.forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.classList.remove('hidden');
-  });
-}
-
-const stockInput = document.getElementById('stockFile');
-if (stockInput) {
-  stockInput.addEventListener('change', handleFile);
+// Inicializar cuando el DOM esté listo
+document.addEventListener('DOMContentLoaded', () => {
+  initUploadTabs();
   
-  const uploadBox = stockInput.closest('.upload-box');
+  const fileInput = document.getElementById('stockFile');
+  const uploadBox = fileInput?.closest('.upload-box');
+
+  if (fileInput) {
+    fileInput.addEventListener('change', handleFile);
+  }
+
   if (uploadBox) {
     uploadBox.addEventListener('dragover', (e) => {
       e.preventDefault();
@@ -47,28 +45,113 @@ if (stockInput) {
       uploadBox.style.borderColor = '';
       uploadBox.style.background = '';
       if (e.dataTransfer.files.length) {
-        stockInput.files = e.dataTransfer.files;
-        handleFile({ target: stockInput });
+        fileInput.files = e.dataTransfer.files;
+        handleFile({ target: fileInput });
       }
     });
   }
+
+  // F1: ofrecer recuperar lo cargado en una sesión anterior
+  if (window.Persistencia) {
+    Persistencia.ofrecerRestauracion({
+      clave: 'stock',
+      descripcion: d => d.length.toLocaleString('es-AR') + ' movimientos de stock',
+      alRestaurar: filas => {
+        datosStock = filas;
+        datosFiltrados = [...datosStock];
+        cargarFiltros();
+        currentPage = 1;
+        mostrarSecciones();
+        setTimeout(actualizarTodo, 50);
+        showStatus('✅ Datos restaurados de tu sesión anterior.', 'success');
+      },
+      alVaciar: () => showStatus('Listo. Cargá un archivo de movimientos para empezar.', 'info')
+    });
+  }
+});
+
+// Inicializar tabs de tipo de archivo
+function initUploadTabs() {
+  const tabs = document.querySelectorAll('.upload-tab');
+  tabs.forEach(tab => {
+    tab.addEventListener('click', () => {
+      tabs.forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      tipoArchivo = tab.dataset.tab;
+      const desc = document.getElementById('uploadDescription');
+      if (desc) {
+        desc.textContent = tipoArchivo === 'con-ventas' 
+          ? 'Movimientos de stock (con ventas incluidas)'
+          : 'Movimientos de stock (sin ventas)';
+      }
+    });
+  });
 }
 
-// F1: ofrecer recuperar lo cargado en una sesión anterior
-if (window.Persistencia) {
-  Persistencia.ofrecerRestauracion({
-    clave: 'stock',
-    descripcion: d => d.length.toLocaleString('es-AR') + ' movimientos de stock',
-    alRestaurar: filas => {
-      datosStock = filas;
-      datosFiltrados = [...datosStock];
-      cargarFiltros();
-      currentPage = 1;
-      mostrarSecciones();
-      setTimeout(actualizarTodo, 50);
-      showStatus('✅ Datos restaurados de tu sesión anterior.', 'success');
-    },
-    alVaciar: () => showStatus('Listo. Cargá un archivo de movimientos para empezar.', 'info')
+// Función para extraer litros del nombre del producto
+function extraerLitros(nombre) {
+  if (!nombre) return 0;
+  const n = nombre.toUpperCase();
+  
+  // Buscar patrones como "1L", "0.5L", "4L", "10L", "20L"
+  const matchL = n.match(/(\d+(?:[.,]\d+)?)\s*L\b/);
+  if (matchL) {
+    return parseFloat(matchL[1].replace(',', '.'));
+  }
+  
+  // Buscar patrones como "440cc", "120cc"
+  const matchCC = n.match(/(\d+(?:[.,]\d+)?)\s*CC\b/);
+  if (matchCC) {
+    return parseFloat(matchCC[1].replace(',', '.')) / 1000; // Convertir cc a litros
+  }
+  
+  // Buscar patrones como "1/2L" (medio litro)
+  const matchFraccion = n.match(/(\d+)\s*\/\s*(\d+)\s*L\b/);
+  if (matchFraccion) {
+    return parseInt(matchFraccion[1]) / parseInt(matchFraccion[2]);
+  }
+  
+  // Buscar patrones como "25Kg" (no es litros, pero registrar)
+  const matchKg = n.match(/(\d+(?:[.,]\d+)?)\s*KG\b/);
+  if (matchKg) {
+    return 0; // Los kg no son litros
+  }
+  
+  return 0;
+}
+
+// Función para clasificar productos por categoría
+function clasificarProducto(nombre) {
+  if (!nombre) return 'Sin categoría';
+  const n = nombre.toUpperCase();
+  
+  if (n.includes('SINT') || n.includes('SINTETICO')) return 'Sintéticos';
+  if (n.includes('LATEX') || n.includes('LAVABLE') || n.includes('EXTERIOR') || n.includes('INTERIOR')) return 'Látex';
+  if (n.includes('AEROSOL')) return 'Aerosoles';
+  if (n.includes('ESMALTE')) return 'Esmaltes';
+  if (n.includes('BASE') || n.includes('IMPR')) return 'Bases';
+  if (n.includes('THINNER') || n.includes('DILUY') || n.includes('AGION')) return 'Diluyentes';
+  if (n.includes('TERSUAVE') || n.includes('TERSPORT')) return 'Tersuave';
+  if (n.includes('DECOLUX') || n.includes('DECO')) return 'DecoLux';
+  if (n.includes('MMB') || n.includes('MASILLA')) return 'Masillas';
+  if (n.includes('CINTA')) return 'Cintas';
+  if (n.includes('LIJA') || n.includes('HS')) return 'Lijas';
+  if (n.includes('PINCEL')) return 'Pinceles';
+  if (n.includes('AUTO') || n.includes('POLISH')) return 'Autopolish';
+  if (n.includes('ENTONADOR')) return 'Entonadores';
+  if (n.includes('TERPLAST') || n.includes('ROMAN')) return 'Terplast';
+  if (n.includes('PROFESIONAL')) return 'Profesional';
+  if (n.includes('FILM')) return 'Film';
+  
+  return 'Otros';
+}
+
+const IDS_SECCIONES = ['kpiSection', 'chartsSection', 'tableCard'];
+
+function mostrarSecciones() {
+  IDS_SECCIONES.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove('hidden');
   });
 }
 
@@ -135,6 +218,10 @@ function procesarDatos(json) {
     const saldo = parseNumber(colDe(row, ['SALDO', 'Saldo']));
     const um = String(row['UM'] || '');
     
+    // Extraer litros y categoría del nombre del producto
+    const litros = extraerLitros(descripcion);
+    const categoria = clasificarProducto(descripcion);
+    
     return {
       codigo,
       descripcion,
@@ -148,7 +235,9 @@ function procesarDatos(json) {
       entrada,
       salida,
       saldo,
-      um
+      um,
+      litros,
+      categoria
     };
   }).filter(r => r.codigo && r.codigo !== 'COD_ARTIC');
   
@@ -236,15 +325,17 @@ function actualizarKPIs() {
   const totalEntradas = datosFiltrados.reduce((sum, d) => sum + d.entrada, 0);
   const totalSalidas = datosFiltrados.reduce((sum, d) => sum + d.salida, 0);
   const depositosUnicos = new Set(datosFiltrados.map(d => d.deposito).filter(Boolean)).size;
+  const totalLitros = datosFiltrados.reduce((sum, d) => sum + (d.litros * d.entrada), 0);
   
   document.getElementById('kpiMovimientos').textContent = datosFiltrados.length.toLocaleString('es-AR');
   document.getElementById('kpiEntradas').textContent = totalEntradas.toLocaleString('es-AR', {maximumFractionDigits: 2});
   document.getElementById('kpiSalidas').textContent = totalSalidas.toLocaleString('es-AR', {maximumFractionDigits: 2});
   document.getElementById('kpiDepositos').textContent = depositosUnicos;
+  document.getElementById('kpiLitros').textContent = totalLitros.toLocaleString('es-AR', {maximumFractionDigits: 2}) + ' L';
 }
 
 let currentPage = 1;
-const itemsPerPage = 100;
+const itemsPerPage = (window.MA_Prefs && MA_Prefs.get('filasPorPagina')) || 100;
 let filasTabla = [];
 
 // Columnas de la tabla, alineadas con los <th> del HTML (para búsqueda/orden)
@@ -258,7 +349,9 @@ const CAMPOS_TABLA_STOCK = [
   { campo: 'fecha' },
   { campo: 'entrada' },
   { campo: 'salida' },
-  { campo: 'saldo' }
+  { campo: 'saldo' },
+  { campo: 'litros' },
+  { campo: 'categoria' }
 ];
 
 function actualizarTabla() {
@@ -287,6 +380,7 @@ function actualizarTabla() {
   
   pageData.forEach(d => {
     const saldoClass = d.saldo < 0 ? 'saldo-negativo' : 'saldo-cell';
+    const litrosEntrada = d.litros * d.entrada;
     const tr = document.createElement('tr');
     tr.innerHTML = `
         <td>${escapeHTML(d.codigo)}</td>
@@ -299,6 +393,8 @@ function actualizarTabla() {
         <td class="entrada-cell">${d.entrada > 0 ? d.entrada.toLocaleString('es-AR', {maximumFractionDigits: 2}) : '-'}</td>
         <td class="salida-cell">${d.salida > 0 ? d.salida.toLocaleString('es-AR', {maximumFractionDigits: 2}) : '-'}</td>
         <td class="${saldoClass}">${d.saldo.toLocaleString('es-AR', {maximumFractionDigits: 2})}</td>
+        <td class="litros-cell">${litrosEntrada > 0 ? litrosEntrada.toLocaleString('es-AR', {maximumFractionDigits: 2}) + ' L' : '-'}</td>
+        <td>${escapeHTML(d.categoria)}</td>
     `;
     fragment.appendChild(tr);
   });
@@ -450,7 +546,9 @@ window.exportarExcelDashboard = async function() {
     { header: 'Fecha', key: 'fecha', width: 15 },
     { header: 'Entrada', key: 'entrada', width: 10 },
     { header: 'Salida', key: 'salida', width: 10 },
-    { header: 'Saldo', key: 'saldo', width: 10 }
+    { header: 'Saldo', key: 'saldo', width: 10 },
+    { header: 'Litros', key: 'litros', width: 10 },
+    { header: 'Categoría', key: 'categoria', width: 20 }
   ];
 
   sheet.addRows(datosFiltrados);
@@ -468,6 +566,15 @@ window.exportarExcelDashboard = async function() {
     });
     const topProdArray = Object.entries(movPorProd).sort((a, b) => b[1] - a[1]).slice(0, 10);
     const movPorTipo = agrupar(datosFiltrados, 'tipoComp', 'entrada', 'count');
+    
+    // Calcular litros por categoría
+    const litrosPorCategoria = {};
+    datosFiltrados.forEach(d => {
+      const cat = d.categoria || 'Sin categoría';
+      if (!litrosPorCategoria[cat]) litrosPorCategoria[cat] = 0;
+      litrosPorCategoria[cat] += d.litros * d.entrada;
+    });
+    const litrosPorCatArray = Object.entries(litrosPorCategoria).sort((a, b) => b[1] - a[1]);
 
     const blob = await ExcelNativo.generar(workbook, {
       graficos: [
@@ -493,6 +600,11 @@ window.exportarExcelDashboard = async function() {
           hoja: 'Gráficos', celda: 'B62', tipo: 'pie', titulo: 'Movimientos por Tipo de Comprobante',
           categorias: movPorTipo.labels,
           series: [{ nombre: 'Movimientos', datos: movPorTipo.values }]
+        },
+        {
+          hoja: 'Gráficos', celda: 'B82', tipo: 'pie', titulo: 'Litros por Categoría',
+          categorias: litrosPorCatArray.map(c => c[0]),
+          series: [{ nombre: 'Litros', datos: litrosPorCatArray.map(c => c[1]) }]
         }
       ],
       pivotes: [
@@ -510,6 +622,15 @@ window.exportarExcelDashboard = async function() {
           encabezados: sheet.columns.map(c => c.header), claves: sheet.columns.map(c => c.key),
           registros: datosFiltrados, campoFila: 'Tipo Comp.',
           valores: [{ header: 'Entrada', clave: 'entrada', func: 'count' }]
+        },
+        {
+          celda: 'A18', nombre: 'TD_Litros_Categoria', hojaDatos: 'Control de Stock',
+          encabezados: sheet.columns.map(c => c.header), claves: sheet.columns.map(c => c.key),
+          registros: datosFiltrados, campoFila: 'Categoría',
+          valores: [
+            { header: 'Litros', clave: 'litros', func: 'sum' },
+            { header: 'Entrada', clave: 'entrada', func: 'sum' }
+          ]
         }
       ],
       indicadores: (() => {
@@ -522,6 +643,10 @@ window.exportarExcelDashboard = async function() {
         });
         const saldoFinal = Object.values(ultimos).reduce((a, r) => a + (r.saldo || 0), 0);
         const fechas = datosFiltrados.map(r => r.fecha).filter(Boolean).sort();
+        
+        // Calcular litros totales
+        const litrosTotales = datosFiltrados.reduce((a, r) => a + (r.litros * r.entrada), 0);
+        
         return [
           { k: 'Movimientos', v: datosFiltrados.length },
           { k: 'Entradas (unidades)', v: Math.round(sum('entrada') * 100) / 100 },
@@ -529,6 +654,7 @@ window.exportarExcelDashboard = async function() {
           { k: 'Saldo final (unidades)', v: Math.round(saldoFinal * 100) / 100 },
           { k: 'Depósitos', v: new Set(datosFiltrados.map(r => r.deposito)).size },
           { k: 'Artículos únicos', v: new Set(datosFiltrados.map(r => r.codigo)).size },
+          { k: 'Litros totales (entradas)', v: Math.round(litrosTotales * 100) / 100 },
           { k: 'Período', v: fechas.length ? (fechas[0] + ' a ' + fechas[fechas.length - 1]) : '-' }
         ];
       })()
@@ -601,7 +727,28 @@ window.exportarPDF = function() {
       titulo: 'Top 5 productos más movidos',
       columnas: ['Producto', 'Unidades movidas'],
       filas: topProd.map(p => [p[0], fmt(p[1]) + ' u'])
-    }
+    },
+    graficos: [
+      {
+        titulo: 'Entradas vs Salidas por Depósito',
+        tipo: 'bar',
+        datos: {
+          labels: entradasPorDep.labels.map(l => 'Dep. ' + l),
+          datasets: [
+            { label: 'Entradas', data: entradasPorDep.values, backgroundColor: '#00b894' },
+            { label: 'Salidas', data: salidasPorDep.values, backgroundColor: '#d63031' }
+          ]
+        }
+      },
+      {
+        titulo: 'Movimientos por Tipo de Comprobante',
+        tipo: 'doughnut',
+        datos: {
+          labels: movPorTipo.labels,
+          datasets: [{ data: movPorTipo.values, backgroundColor: ['#f1c40f', '#2d3436', '#636e72', '#00b894', '#d63031', '#0984e3'] }]
+        }
+      }
+    ]
   }).catch(err => {
     console.error(err);
     alert('No se pudo generar el PDF: ' + err.message);

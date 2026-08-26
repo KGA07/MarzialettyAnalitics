@@ -192,6 +192,35 @@ header {
   text-align: center;
 }
 
+.upload-tabs {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.upload-tab {
+  padding: 10px 20px;
+  border: 2px solid var(--primary-lighter);
+  background: var(--white);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-weight: 600;
+  transition: var(--transition);
+  color: var(--primary-medium);
+}
+
+.upload-tab:hover {
+  border-color: var(--accent-yellow);
+  color: var(--primary-dark);
+}
+
+.upload-tab.active {
+  background: var(--accent-yellow);
+  border-color: var(--accent-yellow);
+  color: var(--primary-dark);
+}
+
 .upload-box {
   display: flex;
   flex-direction: column;

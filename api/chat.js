@@ -19,6 +19,11 @@ export default async function handler(req, res) {
     return res.status(400).json({ message: 'Cuerpo de la solicitud inválido.' });
   }
 
+  // El modelo lo elige el usuario en Configuración; solo se aceptan los
+  // de la lista blanca y cualquier valor raro cae al default.
+  const MODELOS = new Set(['openai/gpt-oss-120b', 'llama-3.1-8b-instant']);
+  const model = MODELOS.has(req.body?.model) ? req.body.model : 'openai/gpt-oss-120b';
+
   const API_URL = 'https://api.groq.com/openai/v1/chat/completions';
 
   try {
@@ -29,7 +34,7 @@ export default async function handler(req, res) {
         'Authorization': `Bearer ${apiKey}`
       },
       body: JSON.stringify({
-        model: 'openai/gpt-oss-120b',
+        model,
         temperature: 0.35,
         max_tokens: 1200,
         messages

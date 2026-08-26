@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <script>document.documentElement.dataset.theme=(function(){try{return localStorage.getItem("ma_tema")}catch(e){return null}})()||(window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");</script>
+  <script>(function(){var p=null;try{p=JSON.parse(localStorage.getItem("ma_prefs_v1")||"null")}catch(e){}var t=(p&&p.tema)||(function(){try{return localStorage.getItem("ma_tema")}catch(e){return null}})();var d=document.documentElement;d.dataset.theme=t||(window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");if(p){if(p.tamanoLetra&&p.tamanoLetra!==100)d.style.fontSize=p.tamanoLetra+"%";if(p.altoContraste)d.classList.add("ma-alto-contraste");if(p.reducirAnimaciones)d.classList.add("ma-sin-anim");}})();</script>
   <title>Análisis de Stock - Marzialetty Analitic</title>
   <meta name="description" content="Importá los movimientos de almacenes y auditá entradas vs salidas por depósito, saldos remanentes y evolución histórica. Exportación a Excel con gráficos y PDF.">
   <meta property="og:title" content="Análisis de Stock · Marzialetty Analitic">
@@ -59,10 +59,14 @@
         <span class="icon">📁</span>
         Cargar Archivo de Stock
       </div>
+      <div class="upload-tabs">
+        <button class="upload-tab active" data-tab="sin-ventas">Stock sin ventas</button>
+        <button class="upload-tab" data-tab="con-ventas">Stock con ventas</button>
+      </div>
       <label class="upload-box" for="stockFile">
         <div class="upload-icon">📦</div>
         <h3>Arrastra o haz clic para cargar</h3>
-        <p>Movimientos de stock.xlsx</p>
+        <p id="uploadDescription">Movimientos de stock (sin ventas)</p>
         <input type="file" id="stockFile" accept=".xlsx,.xls">
       </label>
       <div id="statusMsg"></div>
@@ -84,6 +88,10 @@
       <div class="kpi-card success">
         <div class="kpi-label">Depósitos Activos</div>
         <div class="kpi-value" id="kpiDepositos">0</div>
+      </div>
+      <div class="kpi-card info">
+        <div class="kpi-label">Litros Totales (Entradas)</div>
+        <div class="kpi-value" id="kpiLitros">0 L</div>
       </div>
     </div>
 
@@ -163,6 +171,8 @@
               <th>Entrada</th>
               <th>Salida</th>
               <th>Saldo</th>
+              <th>Litros</th>
+              <th>Categoría</th>
             </tr>
           </thead>
           <tbody id="tbodyStock"></tbody>
@@ -200,6 +210,7 @@
   </div>
 
 <script src="../js/comun.js"></script>
+<script src="../js/preferencias.js"></script>
 <script src="../js/persistencia.js"></script>
 <script src="../js/tabla-pro.js"></script>
 <script src="../js/informe-pdf.js"></script>

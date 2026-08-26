@@ -1,11 +1,11 @@
 ﻿// ============================================
-// SERVICE WORKER - Marzialetty Analitic v3.4
+// SERVICE WORKER - Marzialetty Analitic v3.5
 // Estrategia: cache-first para CDNs, network-first
 // para contenido propio con respaldo offline,
 // network-only para la API del chat.
 // ============================================
 
-const CACHE = 'marzialetty-v3.4';
+const CACHE = 'marzialetty-v3.5';
 const CDN = [
   'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',
   'https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js',
@@ -33,6 +33,7 @@ self.addEventListener('install', (event) => {
         '/fonts/inter-latin-700-normal.woff2',
         '/fonts/inter-latin-800-normal.woff2',
         '/js/comun.js',
+        '/js/preferencias.js',
         '/js/persistencia.js',
         '/js/tabla-pro.js',
         '/js/informe-pdf.js',

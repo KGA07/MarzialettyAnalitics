@@ -1050,6 +1050,16 @@ th.ma-sort-desc::after { content: ' ▼'; }
   }
 }
 
+/* Reducir animaciones manual (D3): se activa desde Configuración */
+html.ma-sin-anim *,
+html.ma-sin-anim *::before,
+html.ma-sin-anim *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
 /* ---------- Modo impresión ---------- */
 @media print {
   .main-header,
@@ -1095,4 +1105,30 @@ th.ma-sort-desc::after { content: ' ▼'; }
 
   table { font-size: 9pt; }
   a[href]::after { content: ''; }
+}
+
+/* ---------- Punto de estado del asistente IA (C1) ---------- */
+.chat-estado-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #b2bec3;
+  box-shadow: 0 0 0 3px rgba(178, 190, 195, 0.25);
+  cursor: help;
+}
+
+.chat-estado-dot.ok {
+  background: #00b894;
+  box-shadow: 0 0 0 3px rgba(0, 184, 148, 0.25);
+}
+
+.chat-estado-dot.mal {
+  background: #d63031;
+  box-shadow: 0 0 0 3px rgba(214, 48, 49, 0.25);
+}
+
+.chat-header .chat-estado-dot {
+  margin-left: auto;
+  margin-right: 8px;
 }

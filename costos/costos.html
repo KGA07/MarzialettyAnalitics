@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <script>document.documentElement.dataset.theme=(function(){try{return localStorage.getItem("ma_tema")}catch(e){return null}})()||(window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");</script>
+  <script>(function(){var p=null;try{p=JSON.parse(localStorage.getItem("ma_prefs_v1")||"null")}catch(e){}var t=(p&&p.tema)||(function(){try{return localStorage.getItem("ma_tema")}catch(e){return null}})();var d=document.documentElement;d.dataset.theme=t||(window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");if(p){if(p.tamanoLetra&&p.tamanoLetra!==100)d.style.fontSize=p.tamanoLetra+"%";if(p.altoContraste)d.classList.add("ma-alto-contraste");if(p.reducirAnimaciones)d.classList.add("ma-sin-anim");}})();</script>
   <title>Análisis de Costos - Marzialetty Analitic</title>
   <meta name="description" content="Cruzá facturación con precios de costo para obtener márgenes por producto, ganancia bruta y detectar productos no rentables. Exportación a Excel con gráficos y PDF.">
   <meta property="og:title" content="Análisis de Costos · Marzialetty Analitic">
@@ -217,6 +217,7 @@
   </div>
 
 <script src="../js/comun.js"></script>
+<script src="../js/preferencias.js"></script>
 <script src="../js/persistencia.js"></script>
 <script src="../js/tabla-pro.js"></script>
 <script src="../js/informe-pdf.js"></script>

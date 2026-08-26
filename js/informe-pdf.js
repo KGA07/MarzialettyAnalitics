@@ -38,29 +38,128 @@
   const GRIS = [99, 110, 114];       // 636E72
   const BORDE = [223, 230, 233];     // DFE6E9
 
+  // Nombre del negocio para el encabezado/pie (B1): "Marzialetty Analitic"
+  // por defecto, o el nombre cargado en Configuración.
+  function marcaPDF() {
+    let n = 'Marzialetty';
+    try { n = (window.MA_Prefs && MA_Prefs.get('negocio')) || 'Marzialetty'; } catch (e) { /* noop */ }
+    return /analitic/i.test(n) ? n : n + ' Analitic';
+  }
+
+  // Logo elegido en Configuración (B2): dataURL png/jpg -> Image lista para addImage
+  function cargarLogo() {
+    return new Promise((resolve) => {
+      let dataURL = null;
+      try { dataURL = window.MA_Prefs && MA_Prefs.get('logo'); } catch (e) { /* noop */ }
+      if (!dataURL) return resolve(null);
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null); // un logo roto nunca bloquea el PDF
+      img.src = dataURL;
+    });
+  }
+
   // opciones: {
   //   archivo: 'Ventas_Ejecutivo', titulo, subtitulo,
   //   kpis: [{label, valor}], hallazgos: ['...'], tabla: {columnas:['..'], filas:[['..']]}
-  //   datosHasta: '2026-06-30'
+  //   datosHasta: '2026-06-30',
+  //   graficos: [{id, tipo, titulo, datos, opciones}] // gráficos para incluir en el PDF
   // }
+  // Opciones globales desde Configuración: incluir hallazgos, orientación,
+  // KPIs secundarios (B5) · nombre de negocio (B1) · logo (B2).
+  
+  // Renderizar un gráfico de Chart.js a imagen para el PDF
+  function renderizarGraficoParaPDF(grafico) {
+    return new Promise((resolve) => {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = 800;
+        canvas.height = 400;
+        const ctx = canvas.getContext('2d');
+        
+        // Configuración del gráfico
+        const options = {
+          responsive: false,
+          maintainAspectRatio: false,
+          animation: false,
+          plugins: {
+            legend: { 
+              display: true, 
+              position: 'top',
+              labels: { color: '#2d3436', font: { size: 12 } }
+            },
+            title: {
+              display: true,
+              text: grafico.titulo || '',
+              color: '#2d3436',
+              font: { size: 14, weight: 'bold' }
+            }
+          },
+          scales: ['doughnut', 'pie'].includes(grafico.tipo) ? {} : {
+            x: { 
+              ticks: { color: '#636e72', maxRotation: 45 },
+              grid: { color: '#dfe6e9' }
+            },
+            y: { 
+              beginAtZero: true,
+              ticks: { color: '#636e72' },
+              grid: { color: '#dfe6e9' }
+            }
+          }
+        };
+        
+        const chart = new Chart(ctx, {
+          type: grafico.tipo,
+          data: grafico.datos,
+          options: options
+        });
+        
+        // Esperar a que se renderice
+        setTimeout(() => {
+          const imgData = canvas.toDataURL('image/png');
+          chart.destroy();
+          resolve(imgData);
+        }, 100);
+      } catch (e) {
+        console.error('Error al renderizar gráfico para PDF:', e);
+        resolve(null);
+      }
+    });
+  }
   window.InformePDF = {
     async generar(opc) {
       await asegurarLibs();
+      const logoImg = await cargarLogo();
+      const horizontal = (function () {
+        try { return !!(window.MA_Prefs && MA_Prefs.get('pdfHorizontal')); } catch (e) { return false; }
+      })();
       const { jsPDF } = window.jspdf;
-      const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+      const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: horizontal ? 'landscape' : 'portrait' });
       const ancho = doc.internal.pageSize.getWidth();
+      const altoPag = doc.internal.pageSize.getHeight();
       const version = (window.MA_VERSION || '') ? 'v' + window.MA_VERSION : '';
+      const marca = marcaPDF();
 
       // --- encabezado de marca ---
       doc.setFillColor(...AMARILLO);
       doc.rect(0, 0, ancho, 26, 'F');
       doc.setTextColor(...OSCURO);
+      let xTexto = 14;
+      if (logoImg && logoImg.height > 0) {
+        try {
+          const hLogo = 14;
+          const wLogo = Math.min(34, hLogo * (logoImg.width / logoImg.height));
+          const formato = /^data:image\/jpe?g/i.test(logoImg.src) ? 'JPEG' : 'PNG';
+          doc.addImage(logoImg, formato, 14, 6, wLogo, hLogo);
+          xTexto = 14 + wLogo + 6;
+        } catch (e) { xTexto = 14; }
+      }
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(16);
-      doc.text('Marzialetty Analitic', 14, 12);
+      doc.text(marca, xTexto, 12);
       doc.setFontSize(10);
       doc.setFont('helvetica', 'normal');
-      doc.text(opc.titulo || 'Informe ejecutivo', 14, 20);
+      doc.text(opc.titulo || 'Informe ejecutivo', xTexto, 20);
       doc.setTextColor(...GRIS);
       doc.setFontSize(8);
       const fechaHoy = new Date().toLocaleDateString('es-AR');
@@ -69,8 +168,12 @@
 
       let y = 36;
 
-      // --- KPIs en grilla 2x3 ---
-      const kpis = (opc.kpis || []).slice(0, 6);
+      // --- KPIs en grilla 2x3 (o 2x2 si se apagan los secundarios) ---
+      let kpis = (opc.kpis || []);
+      const kpisExtra = (function () {
+        try { return !(window.MA_Prefs && MA_Prefs.get('pdfKpisExtra') === false); } catch (e) { return true; }
+      })();
+      kpis = kpis.slice(0, kpisExtra ? 6 : 4);
       if (kpis.length) {
         const colW = (ancho - 28) / 2;
         const altoCaja = 16;
@@ -93,8 +196,11 @@
         y += Math.ceil(kpis.length / 2) * (altoCaja + 4) + 6;
       }
 
-      // --- hallazgos ---
-      if (opc.hallazgos && opc.hallazgos.length) {
+      // --- hallazgos (se pueden apagar en Configuración) ---
+      const conHallazgos = (function () {
+        try { return !(window.MA_Prefs && MA_Prefs.get('pdfHallazgos') === false); } catch (e) { return true; }
+      })();
+      if (conHallazgos && opc.hallazgos && opc.hallazgos.length) {
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(11);
         doc.setTextColor(...OSCURO);
@@ -104,7 +210,7 @@
         doc.setFontSize(9.5);
         opc.hallazgos.forEach(h => {
           const lineas = doc.splitTextToSize('•  ' + h, ancho - 32);
-          if (y + lineas.length * 5 > 260) return; // no desbordar
+          if (y + lineas.length * 5 > altoPag - 35) return; // no desbordar (vale en vertical y horizontal)
           doc.setTextColor(...GRIS);
           doc.text(lineas, 16, y);
           y += lineas.length * 5 + 1.5;
@@ -130,6 +236,35 @@
         });
       }
 
+      // --- gráficos principales (máximo 2-3) ---
+      if (opc.graficos && opc.graficos.length) {
+        const maxGraficos = Math.min(opc.graficos.length, 3);
+        for (let i = 0; i < maxGraficos; i++) {
+          const grafico = opc.graficos[i];
+          const imgData = await renderizarGraficoParaPDF(grafico);
+          if (!imgData) continue;
+          
+          // Verificar si cabe en la página actual
+          const altoGrafico = 50;
+          if (y + altoGrafico + 10 > altoPag - 20) {
+            doc.addPage();
+            y = 20;
+          }
+          
+          // Agregar título del gráfico
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(10);
+          doc.setTextColor(...OSCURO);
+          doc.text(grafico.titulo || 'Gráfico', 14, y);
+          y += 5;
+          
+          // Agregar imagen del gráfico
+          const anchoImg = ancho - 28;
+          doc.addImage(imgData, 'PNG', 14, y, anchoImg, altoGrafico);
+          y += altoGrafico + 8;
+        }
+      }
+
       // --- pie ---
       const totalPag = doc.internal.getNumberOfPages();
       for (let p = 1; p <= totalPag; p++) {
@@ -141,11 +276,12 @@
         doc.setTextColor(...GRIS);
         doc.setFont('helvetica', 'normal');
         doc.text('Generado el ' + new Date().toLocaleString('es-AR') +
-          ' · Marzialetty Analitic ' + version, 14, alto - 7);
+          ' · ' + marca + ' ' + version, 14, alto - 7);
         doc.text('Página ' + p + ' de ' + totalPag, ancho - 14, alto - 7, { align: 'right' });
       }
 
-      doc.save(opc.archivo || 'informe-ejecutivo.pdf');
+      doc.save(window.maNombreArchivo ? window.maNombreArchivo(opc.archivo || 'informe-ejecutivo.pdf')
+                                      : (opc.archivo || 'informe-ejecutivo.pdf'));
     }
   };
 })();

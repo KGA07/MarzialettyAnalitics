@@ -3,7 +3,36 @@
 // El asistente recibe un resumen de lo que el
 // usuario tiene cargado (js/chat-contextos.js)
 // y responde con números reales.
+// Modelo, tono y memoria se eligen en Configuración (C2/C3/C6).
 // ============================================
+
+// --------------------------------------------
+// ESTADO DE CONEXIÓN DEL ASISTENTE (C1)
+// Global y disponible aunque el chat no llegue a iniciarse.
+// Un ping barato al serverless (respuesta 400 sin consumir IA)
+// basta para saber si hay servicio detrás.
+// --------------------------------------------
+window.EstadoChat = {
+  estado: 'desconocido', // 'conectado' | 'sin-conexion' | 'desconocido'
+  _oyentes: [],
+  suscribir(fn) { this._oyentes.push(fn); fn(this.estado); },
+  _avisar() { this._oyentes.forEach(f => { try { f(this.estado); } catch (e) { /* noop */ } }); },
+  async verificar() {
+    let conectado = false;
+    try {
+      const resp = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}'
+      });
+      // 400 = cuerpo inválido pero el servicio RESPONDE; eso es "conectado"
+      conectado = resp.ok || resp.status === 400 || resp.status === 405 || resp.status === 500;
+    } catch (e) { conectado = false; }
+    this.estado = conectado ? 'conectado' : 'sin-conexion';
+    this._avisar();
+    return conectado;
+  }
+};
 
 document.addEventListener('DOMContentLoaded', () => {
   const chatToggle = document.getElementById('chatToggle');
@@ -16,11 +45,19 @@ document.addEventListener('DOMContentLoaded', () => {
   if (!chatToggle) return;
 
   const API_URL = '/api/chat';
-  const MODEL = 'openai/gpt-oss-120b';
+  const MODELOS = {
+    rapido: 'llama-3.1-8b-instant',     // respuestas instantáneas
+    completo: 'openai/gpt-oss-120b'      // mejor análisis (default histórico)
+  };
+
+  function pref(clave, def) {
+    try { return (window.MA_Prefs && MA_Prefs.get(clave)) ?? def; } catch (e) { return def; }
+  }
+  const modeloElegido = () => MODELOS[pref('chatModelo', 'completo')] || MODELOS.completo;
+  const memoriaMax = () => Number(pref('chatMemoria', 10)) || 10;
 
   // Historial de la conversación (memoria persistente por sección)
   const historial = [];
-  const MAX_HISTORIAL = 10;
 
   function seccionActual() {
     const r = location.pathname.toLowerCase();
@@ -162,6 +199,31 @@ document.addEventListener('DOMContentLoaded', () => {
   restaurarMemoria();
 
   // --------------------------------------------
+  // PUNTO DE ESTADO DEL ASISTENTE (C1): verde si la API responde
+  // --------------------------------------------
+    (function initDotEstado() {
+      const header = chatContainer && chatContainer.querySelector('.chat-header');
+      if (!header || document.getElementById('chatEstadoDot')) return;
+      const dot = document.createElement('span');
+      dot.id = 'chatEstadoDot';
+      dot.className = 'chat-estado-dot';
+      const aplicar = (estado) => {
+        if (estado === 'conectado') {
+          dot.classList.add('ok'); dot.classList.remove('mal');
+          dot.title = 'Asistente conectado';
+        } else if (estado === 'sin-conexion') {
+          dot.classList.add('mal'); dot.classList.remove('ok');
+          dot.title = 'Asistente sin conexión (¿tenés internet?)';
+        } else {
+          dot.title = 'Verificando conexión del asistente...';
+        }
+      };
+      header.insertBefore(dot, header.querySelector('.chat-close'));
+      if (window.EstadoChat) EstadoChat.suscribir(aplicar);
+    })();
+    if (window.EstadoChat) EstadoChat.verificar();
+
+  // --------------------------------------------
   // MEMORIA: la conversación sobrevive recargas (IndexedDB)
   // --------------------------------------------
   async function restaurarMemoria() {
@@ -179,13 +241,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function guardarMemoria() {
     if (!window.Persistencia) return;
-    Persistencia.guardar(CLAVE_CHAT, historial.slice(-MAX_HISTORIAL), 'chats');
+    Persistencia.guardar(CLAVE_CHAT, historial.slice(-memoriaMax()), 'chats');
   }
 
 
   const PROMPT_BASE =
     'Sos el analista de datos de Marzialetty Analitic, portal BI de una pinturería ' +
-    'con sucursales Las Heras y Pico Truncado. Respondés en español rioplatense, breve y directo.\n' +
+    'con sucursales Las Heras y Pico Truncado. Respondés en español rioplatense.\n' +
     'REGLAS:\n' +
     '1. Usá EXCLUSIVAMENTE los datos del CONTEXTO. Nunca inventes cifras ni pidas al usuario ' +
     'datos que ya están en el contexto: si están, usalos directamente.\n' +
@@ -194,8 +256,18 @@ document.addEventListener('DOMContentLoaded', () => {
     '4. Si el modo es DATOS DE EJEMPLO, aclaralo una sola vez al inicio de tu respuesta.\n' +
     '5. Para comparaciones o rankings usá listas o tablas cortas. Máximo ~200 palabras salvo que pidan detalle.';
 
+  // Tono de las respuestas (C3): ajusta la instrucción de sistema
+  const TONOS = {
+    resumido: '\n6. TONO: respondé SÚPER BREVE, 1 a 3 líneas como máximo, sin preámbulos.',
+    equilibrado: '',
+    detallado: '\n6. TONO: podés extender la respuesta hasta ~350 palabras, con detalle, pasos o ejemplos cuando sumen.'
+  };
+  function promptSistema() {
+    return PROMPT_BASE + (TONOS[pref('chatTono', 'equilibrado')] || '');
+  }
+
   function construirMensajes(pregunta) {
-    const mensajes = [{ role: 'system', content: PROMPT_BASE }];
+    const mensajes = [{ role: 'system', content: promptSistema() }];
     let contexto = null;
     try {
       contexto = typeof window.obtenerContextoDatos === 'function'
@@ -247,7 +319,7 @@ document.addEventListener('DOMContentLoaded', () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          model: MODEL,
+          model: modeloElegido(),
           messages: construirMensajes(message),
           temperature: 0.3,
           max_tokens: 1200
@@ -269,7 +341,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const reply = data.choices[0].message.content;
       historial.push({ role: 'user', content: message });
       historial.push({ role: 'assistant', content: reply });
-      if (historial.length > MAX_HISTORIAL) historial.splice(0, historial.length - MAX_HISTORIAL);
+      const max = memoriaMax();
+      if (historial.length > max) historial.splice(0, historial.length - max);
       guardarMemoria();
       addMessage(reply, 'bot');
     } catch (error) {

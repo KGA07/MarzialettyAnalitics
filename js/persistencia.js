@@ -9,9 +9,12 @@
   'use strict';
 
   const DB_NOMBRE = 'marzialetty-db';
-  const DB_VERSION = 1;
+  const DB_VERSION = 2;
   const STORE_DATOS = 'datos';
   const STORE_CHATS = 'chats';
+  const STORE_SNAPS = 'snapshots';
+  const STORE_LOG = 'log';
+  const LOG_MAX = 30;
   let _dbPromesa = null;
 
   function abrirDB() {
@@ -23,6 +26,8 @@
         const db = req.result;
         if (!db.objectStoreNames.contains(STORE_DATOS)) db.createObjectStore(STORE_DATOS);
         if (!db.objectStoreNames.contains(STORE_CHATS)) db.createObjectStore(STORE_CHATS);
+        if (!db.objectStoreNames.contains(STORE_SNAPS)) db.createObjectStore(STORE_SNAPS);
+        if (!db.objectStoreNames.contains(STORE_LOG)) db.createObjectStore(STORE_LOG);
       };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);
@@ -42,10 +47,21 @@
     }));
   }
 
-  window.Persistencia = {
-    disponible: () => ('indexedDB' in window),
+  // Modo privado (F3): elegido en Configuración, ninguna escritura nueva
+  function modoPrivado() {
+    try { return !!(window.MA_Prefs && MA_Prefs.get('modoPrivado')); } catch (e) { return false; }
+  }
+
+  // Expone en window (navegador) o globalThis (tests Node)
+  const RAIZ = (typeof window !== 'undefined') ? window : globalThis;
+
+  RAIZ.Persistencia = {
+    disponible: () => (typeof window !== 'undefined' && 'indexedDB' in window),
+
+    STORES: { datos: STORE_DATOS, chats: STORE_CHATS, snapshots: STORE_SNAPS, log: STORE_LOG },
 
     guardar(clave, valor, store) {
+      if (modoPrivado()) return Promise.resolve(false); // no escribir nada
       return tx(store || STORE_DATOS, 'readwrite').then(s => new Promise((res, rej) => {
         const r = s.put({ v: valor, fecha: new Date().toISOString() }, clave);
         r.onsuccess = () => res(true);
@@ -74,6 +90,49 @@
     },
 
     // --------------------------------------------
+    // Registro de actividad (E3): últimas acciones del portal
+    // --------------------------------------------
+    registrarLog(accion, detalle) {
+      if (!('indexedDB' in window)) return Promise.resolve(false);
+      const entrada = {
+        accion: String(accion || '').slice(0, 40),
+        detalle: String(detalle || '').slice(0, 120),
+        fecha: new Date().toISOString()
+      };
+      return tx(STORE_LOG, 'readwrite').then(s => new Promise((res) => {
+        const clave = String(Date.now()).padStart(15, '0') + '-' + Math.random().toString(36).slice(2, 6);
+        const r = s.put(entrada, clave);
+        r.onsuccess = () => res(true);
+        r.onerror = () => res(false);
+        // recorte: mantener solo las LOG_MAX más nuevas
+        const reqAll = s.getAllKeys();
+        reqAll.onsuccess = () => {
+          const claves = reqAll.result || [];
+          if (claves.length <= LOG_MAX) return;
+          claves.sort();
+          claves.slice(0, claves.length - LOG_MAX).forEach(vieja => s.delete(vieja));
+        };
+      })).catch(() => false);
+    },
+
+    leerLogs(limite) {
+      const n = Math.max(1, Math.min(limite || 20, LOG_MAX));
+      return pedir(STORE_LOG, 'getAll').then(regs => {
+        return (regs || [])
+          .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)))
+          .slice(0, n);
+      }).catch(() => []);
+    },
+
+    vaciarLogs() {
+      return tx(STORE_LOG, 'readwrite').then(s => new Promise((res) => {
+        const r = s.clear();
+        r.onsuccess = () => res(true);
+        r.onerror = () => res(false);
+      })).catch(() => false);
+    },
+
+    // --------------------------------------------
     // Banner "tenés datos guardados" con decisión del usuario
     // opciones: { clave, titulo, descripcion(datos), alRestaurar(datos),
     //             contenedor (elemento donde insertar; default upload-card) }
@@ -81,7 +140,11 @@
     ofrecerRestauracion(opciones) {
       // Comportamiento elegido en Configuración: 'preguntar' (default) | 'auto' | 'nunca'
       let pref = 'preguntar';
-      try { pref = localStorage.getItem('ma_restauracion') || 'preguntar'; } catch (e) { /* noop */ }
+      try {
+        pref = (window.MA_Prefs && MA_Prefs.get('restauracion')) || 'preguntar';
+      } catch (e) {
+        try { pref = localStorage.getItem('ma_restauracion') || 'preguntar'; } catch (e2) { /* noop */ }
+      }
       this.leer(opciones.clave).then(reg => {
         if (!reg || pref === 'nunca') return;
         if (pref === 'auto') {
@@ -183,6 +246,9 @@
       });
     }
   }
+
+  // Export para tests en Node
+  if (typeof module !== 'undefined' && module.exports) module.exports = RAIZ.Persistencia;
 
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') {

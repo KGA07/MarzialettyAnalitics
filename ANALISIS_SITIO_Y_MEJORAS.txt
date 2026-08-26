@@ -1,0 +1,323 @@
+================================================================================
+ MARZIALETTY ANALITICS - ANALISIS COMPLETO DEL SITIO Y PLAN DE MEJORAS
+ Revision: agosto 2026 (build v3.2) - https://marzialetty-analitics-eta.vercel.app
+================================================================================
+
+--------------------------------------------------------------------------------
+1. ESTADO ACTUAL DEL SITIO (inventario tecnico)
+--------------------------------------------------------------------------------
+
+Arquitectura
+- Sitio estatico multi-pagina alojado en Vercel, codigo en GitHub (rama main).
+- Sin base de datos: todos los datos que se cargan viven en el navegador.
+- Un unico backend puntual: /api/chat (serverless de Vercel) que hace de
+  puente con la IA de Groq. La clave de API vive en variables de entorno,
+  NUNCA en el codigo del navegador (correcto).
+- PWA instalable con service worker (estrategia: red primero para contenido
+  propio, cache primero para librerias externas). Funciona offline despues
+  de la primera visita a cada seccion.
+- URLs limpias via rewrites de Vercel (/ventas, /costos, /stock, /dashboard).
+- Cabeceras de seguridad bien configuradas: HSTS, nosniff, anti-clickjacking,
+  Referrer-Policy y Permissions-Policy.
+
+Paginas y tamanos de codigo
+- Inicio (index.html): hero + tarjetas de modulos.
+- Ventas (20 KB js): analisis de reportes de ventas (KPIs, filtros, graficos).
+- Costos (25 KB js): rentabilidad combinando ventas + precios de costo.
+- Stock (20 KB js): movimientos por deposito, entradas/salidas/saldos.
+- Dashboard (64 KB js + 58 KB data-manager): consolidado multi-archivo con
+  modo planilla maestra, comparativos anuales y flujo de stock acumulado.
+- Compartidos: comun.js (helpers + parser universal), exportar-excel.js
+  (generador de Excel nativo con tablas dinamicas y graficos),
+  chat-contextos.js (contexto por seccion para la IA).
+
+Librerias externas (CDN, se cargan en TODAS las paginas)
+- SheetJS xlsx 0.18.5 (lectura de Excel)
+- Chart.js 4.4.0 (graficos en pantalla)
+- ExcelJS 4.4.0 + JSZip 3.10.1 (export a Excel)
+- html2pdf 0.10.1 (export a PDF por captura)
+- Fuente Inter (Google Fonts)
+
+Lo logrado hasta ahora
+- Parser universal de ventas (reconoce Tango, planilla maestra y exports
+  propios del sitio, sin importar acentos ni nombres alternativos).
+- Validacion anti-ceros: si un archivo no corresponde, avisa QUE columnas
+  encontro en vez de quedarse mudo con todo en 0.
+- Export a Excel profesional: tablas dinamicas funcionales, graficos con
+  etiquetas de valores, porcentajes en tortas, leyenda condicional, colores
+  de marca y hoja "Indicadores" con KPIs legibles en cualquier computadora.
+- Chat con IA por seccion que entiende los datos cargados.
+- Tema claro/oscuro y diseño responsive basico.
+
+Problemas recientes resueltos (para contexto)
+- Archivos que se subian y quedaban en cero (formatos no reconocidos).
+- Excel exportados que Excel intentaba "reparar" (tablas dinamicas mal
+  formadas por una referencia invalida).
+- Mezclas de cache entre versiones viejas y nuevas de los scripts.
+
+--------------------------------------------------------------------------------
+2. MEJORAS PROPUESTAS - FUNCIONALIDAD (impacto en el uso diario)
+--------------------------------------------------------------------------------
+
+[F1] PERSISTENCIA DE DATOS  *** la mejora mas importante ***
+  Hoy: al recargar o cerrar la pestaña se pierde todo y hay que re-subir
+  los Excel. Propuesta: guardar el dataset procesado en IndexedDB (soporta
+  archivos grandes, a diferencia de localStorage) automaticamente al cargar,
+  y restaurarlo al abrir la pagina. Boton "Vaciar datos" por seguridad.
+  Esfuerzo: medio. Impacto: altisimo - cambia la experiencia de punta a punta.
+
+[F2] CENTRO UNICO DE DATOS
+  Hoy cada seccion pide su propio archivo (y Costos pide DOS). Propuesta:
+  una sola pantalla de carga (en Inicio o en el Dashboard) que detecte que
+  tipo de reporte es cada archivo y lo distribuya a todas las secciones.
+  La deteccion ya existe tecnicamente (el parser universal distingue
+  ventas/stock/costos por sus columnas).
+
+[F3] COSTOS SIN DOBLE CARGA
+  Alternativas mientras llega F2: recordar el ultimo diccionario de costos
+  usado, o agregar una hoja "Costos" (Codigo | Precio) a la planilla
+  maestra para que la seccion Costos la consuma directamente.
+
+[F4] COMPARACION ENTRE PERIODOS
+  Selector "mes vs mes anterior" (o vs mismo mes año anterior) con variacion
+  % por clasificacion, cliente y producto. Los datos ya estan; es pura
+  presentacion. Muy pedido en cualquier pyme.
+
+[F5] ALERTAS SIMPLES AL CARGAR DATOS
+  Banner tipo: "Ventas de julio cayeron 18% vs junio" o "Producto X con
+  stock negativo en Deposito 02". Umbral configurable. Bajo esfuerzo.
+
+[F6] ANALISIS PARETO (ABC)
+  Clasificar clientes y productos en A/B/C por aportacion (80/15/5%).
+  Una tabla y un grafico de barras acumuladas. Ayuda a decidir donde foco.
+
+[F7] MAPA DE ESTACIONALIDAD
+  Heatmap mes x año (o mes x clasificacion) para ver picos: util para
+  litros de invierno vs verano en lubricantes.
+
+[F8] METAS / PRESUPUESTO
+  Cargar una meta mensual de facturacion/litros y mostrar avance con barra
+  de progreso en los KPIs.
+
+[F9] CHAT CON MEMORIA
+  Guardar la conversacion de la IA por seccion (IndexedDB), poder seguir
+  donde se dejo y exportarla. Hoy se pierde al recargar.
+
+[F10] GUIA INTELIGENTE DE ARCHIVOS
+  Cuando el archivo no corresponde a la seccion, ademas del mensaje actual,
+  ofrecer el boton "Llevar a Control de Stock" (la deteccion ya sabe que es).
+
+--------------------------------------------------------------------------------
+3. MEJORAS PROPUESTAS - CARGA Y PROCESAMIENTO DE DATOS
+--------------------------------------------------------------------------------
+
+[D1] VISTA PREVIA ANTES DE CONFIRMAR
+  Al elegir archivo: mostrar "Se detectaron 31.534 ventas, periodo
+  2022-12 a 2026-06" + primeras 5 filas, con boton Confirmar. Evita
+  sorpresas y da sensacion de control.
+
+[D2] UNIFICAR LOS PARSERS RESTANTES
+  Stock y el Dashboard todavia tienen su propia logica de lectura. Migrarlos
+  al parser universal (filaVenta/colDeSmart ya en comun.js) elimina codigo
+  duplicado y garantiza que un formato nuevo funcione igual en todo el sitio.
+
+[D3] ARCHIVOS GRANDES EN SEGUNDO PLANO
+  El worker de lectura (xlsx-worker) hoy solo lo usa el Dashboard. Extenderlo
+  a Ventas/Costos/Stock para que archivos de +100 mil filas no congelen la
+  pantalla, con barra de progreso (el overlay ya existe).
+
+[D4] REGISTRO DE CARGAS
+  Mini historial: "23/08 - historico 2026.xlsx - 31.534 registros", util
+  para saber con que datos se genero un export.
+
+--------------------------------------------------------------------------------
+4. MEJORAS PROPUESTAS - EXPORTACIONES
+--------------------------------------------------------------------------------
+
+[E1] EXPORT CONSOLIDADO UNICO
+  Boton "Descargar informe completo" en el Dashboard que genere UN libro con:
+  Indicadores globales, Ventas, Stock, Costos/Rentabilidad, cada uno con sus
+  tablas dinamicas y graficos. Hoy hay que exportar seccion por seccion.
+
+[E2] PDF CON TEXTO REAL
+  El PDF actual son capturas de pantalla (no se puede buscar ni copiar
+  texto, y pesa mucho). Reemplazar html2pdf por generacion directa
+  (jsPDF/autotable) o, mejor aun, posicionar el Excel como formato principal
+  del informe y dejar el PDF solo para el resumen de 1 pagina con KPIs.
+
+[E3] COPIAR KPIs AL PORTAPAPELES
+  Boton chico en cada tarjeta de KPI que copie "Ventas julio: $X (+12% vs
+  junio)" listo para pegar en WhatsApp/mail. Trivial y muy usado.
+
+[E4] NUMERO DE VERSION Y FECHA EN EL EXPORT
+  Agregar en la hoja Indicadores la linea "Generado por Marzialetty
+  Analitics vX.Y el <fecha> con datos hasta <fecha maxima>". Trazabilidad
+  cuando el contador compara archivos de distintas semanas.
+
+--------------------------------------------------------------------------------
+5. MEJORAS PROPUESTAS - ESTETICA Y EXPERIENCIA DE USUARIO
+--------------------------------------------------------------------------------
+
+[U1] ONBOARDING PRIMERA VISITA
+  Tour de 3 pasos (subir archivo -> explorar -> exportar) o video corto de
+  60 segundos. Mas un boton visible "Probar con datos de ejemplo" en cada
+  seccion (los JSON demo ya existen, falta exponerlos mejor).
+
+[U2] TABLAS PROFESIONALES
+  Las tablas de datos son el punto debil visual actual:
+  - Encabezado fijo al hacer scroll vertical
+  - Buscador dentro de la tabla
+  - Paginacion (mostrar de a 50 filas)
+  - Columnas numericas alineadas a la derecha con formato de miles
+  - Ordenar haciendo clic en el encabezado
+
+[U3] INDICADOR DE DATOS CARGADOS EN EL MENU
+  Un punto verde/chip "con datos" junto a cada seccion del menu, para saber
+  de un vistazo donde hay informacion cargada (cuando llegue F1 tiene mas
+  sentido todavia).
+
+[U4] ESTADOS DE CARGA ELEGANTES
+  Skeleton placeholders (rectangulos gris que pulsan) mientras parsea un
+  archivo grande en lugar de solo el spinner actual.
+
+[U5] GRAFICOS EN MOVIL
+  Consistencia: algunas grillas fuerzan 2 columnas en pantallas chicas.
+  Regla unica: 1 columna bajo 700px, con altura fija para que no "salten".
+
+[U6] MODO IMPRESION
+  Estilos @media print para que Ctrl+P en cualquier seccion salga limpio
+  (sin menu ni botones), como alternativa rapida al PDF.
+
+[U7] PAGINA 404 PROPIA
+  Con marca y links a las secciones, en vez del 404 generico de Vercel.
+
+[U8] IDENTIDAD Y COMPARTIR
+  Meta tags Open Graph (titulo/descripcion/imagen) para que el link se vea
+  bien al compartirlo por WhatsApp. Footer discreto con version y fecha de
+  actualizacion ("v3.2 - ago 2026") que ayuda cuando algo sale raro.
+
+[U9] PULIDO VISUAL MENOR
+  - Sombras/bordes consistentes entre tarjetas de las 4 secciones
+  - Iconografia unica (hoy conviven emojis e iconos SVG)
+  - Contraste AA en modo oscuro para textos secundarios
+  - Animaciones sutiles solo en hover/focus (respetando prefers-reduced-motion)
+
+--------------------------------------------------------------------------------
+6. MEJORAS PROPUESTAS - RENDIMIENTO
+--------------------------------------------------------------------------------
+
+[P1] CARGA BAJO DEMANDA DE LIBRERIAS  *** facil y de impacto inmediato ***
+  Cada pagina descarga ~2 MB de JS aunque no lo use: ExcelJS+JSZip+html2pdf
+  se necesitan SOLO al exportar, y Chart.js al primer grafico. Cargarlas
+  dinamico (import bajo demanda o inyeccion de script en el momento de uso)
+  baja el peso inicial de cada pagina a ~300 KB. Mejora notable en 4G/movil.
+
+[P2] OFFLINE TOTAL DESDE LA INSTALACION
+  El precache del service worker hoy solo incluye inicio y Dashboard.
+  Agregar las paginas y CSS/JS de las 4 secciones para que el PWA quede
+  100% usable offline apenas se instala.
+
+[P3] FUENTE AUTOHOSPEDADA
+  Descargar Inter al proyecto (son ~100 KB) para no depender de Google
+  Fonts en offline y ganar unos ms de primera pintura.
+
+[P4] GRAFICOS PEREZOSOS EN DASHBOARD
+  Con 8+ graficos, dibujarlos cuando entran en pantalla
+  (IntersectionObserver) acorta el tiempo hasta "ver algo".
+
+--------------------------------------------------------------------------------
+7. MEJORAS PROPUESTAS - SEGURIDAD Y PRIVACIDAD
+--------------------------------------------------------------------------------
+
+[S1] LIMITAR EL CHAT POR IP
+  /api/chat es publico: cualquiera podria abusarlo. Rate limit simple en la
+  serverless (ej: 20 mensajes por IP por hora, guardado en memoria o Vercel
+  KV) evita sorpresas de factura de Groq.
+
+[S2] CONTENT SECURITY POLICY
+  Agregar cabecera CSP en vercel.json permitiendo solo los dominios que ya
+  se usan (self + cdn.jsdelivr + cdncdnjs + fonts.gstatic + api.groq.com).
+  Es la cabecera de seguridad que falta.
+
+[S3] CLARIDAD DE PRIVACIDAD EN EL CHAT
+  El hero dice "Tus datos, tu navegador". Cierto para los calculos, pero el
+  chat SI envia un resumen de los datos a Groq. Vale una aclaracion de una
+  linea junto al chat ("El asistente recibe un resumen anonimo de tus
+  cifras, nunca tus archivos"). Transparencia = confianza.
+
+[S4] HIGIENE DE CLAVES
+  La clave de Groq esta bien fuera del repositorio. Igual recomendar:
+  rotarla cada tanto desde el panel de Groq, y verificar que quede cargada
+  como variable de entorno en Vercel (Settings > Environment Variables).
+
+--------------------------------------------------------------------------------
+8. MEJORAS PROPUESTAS - ROBUSTEZ Y CALIDAD DE CODIGO
+--------------------------------------------------------------------------------
+
+[C1] TESTS DENTRO DEL REPOSITORIO  *** protege contra regresiones ***
+  Esta semana hubo 3 bugs que los scripts de validacion hubieran atrapado
+  (parser de headers, referencia -1 en tablas dinamicas, mezcla de cache).
+  Crear carpeta /tests con esos scripts + "npm test" (parsea maestra real,
+  genera los 4 exports, valida pivots/charts/headers).
+
+[C2] INTEGRACION CONTINUA SIMPLE
+  GitHub Action que en cada push corra: node --check sobre los JS + npm test.
+  Badge verde/rojo en el repo. Nunca mas un deploy roto sin saberlo.
+
+[C3] LIMPIEZA DE CODIFICACION
+  Hay comentarios y textos con caracteres corruptos (reliquias de ediciones
+  pasadas) en api/chat.js y console.log de dashboard.js. Pasar todos los
+  archivos por normalizacion UTF-8 y revisar strings visibles al usuario.
+
+[C4] MANEJO DE ERRORES GLOBAL
+  window.onerror/unhandledrejection que muestre un toast amigable
+  ("Algo fallo, probá recargar. Detalle: ...") en vez de fallar en silencio
+  por consola.
+
+[C5] CONSISTENCIA DE FORMATO
+  Elegir comillas/punto y coma/indentacion y aplicar un formateador
+  (prettier con config minima) para que las ediciones futuras no generen
+  diff ruido.
+
+--------------------------------------------------------------------------------
+9. ROADMAP SUGERIDO (orden recomendado de ejecucion)
+--------------------------------------------------------------------------------
+
+ETAPA 1 - Fundacional (1 sesion de trabajo)
+  [F1] Persistencia IndexedDB            <- lo que mas cambia el dia a dia
+  [P1] Librerias bajo demanda            <- rapido, sitio mucho mas liviano
+  [C1+C2] Tests al repo + CI             <- frena regresiones
+  [C3] Limpieza de encoding
+
+ETAPA 2 - Experiencia (siguiente sesion)
+  [F2/F3] Centro unico de datos / Costos simplificado
+  [D1] Vista previa de carga
+  [U2] Tablas profesionales
+  [U1] Onboarding + datos demo visibles
+  [E3] Copiar KPIs
+
+ETAPA 3 - Analisis avanzado
+  [F4] Comparacion de periodos
+  [F6] Pareto ABC
+  [F5] Alertas
+  [E1] Export consolidado
+
+ETAPA 4 - Pulido
+  [S1+S2] Rate limit + CSP
+  [P2/P3] Offline total
+  [E2] PDF con texto real
+  [U7/U8] 404 propia + OG tags + footer de version
+
+--------------------------------------------------------------------------------
+10. RESUMEN EN UNA FRASE
+--------------------------------------------------------------------------------
+El sitio ya hace bien lo dificil (lee cualquier Excel, exporta informes
+profesionales y respeta la privacidad); las mejoras de mayor retorno son
+que RECUERDE tus datos (persistencia), que SEA MAS LIVIANO AL ABRIR
+(librerias bajo demanda) y que NO PUEDA ROMPERSE EN SILENCIO (tests y
+validaciones, ya encaminadas).
+
+================================================================================
+Documento generado como base de trabajo. Cualquier punto se puede pedir
+por su codigo ([F1], [P1], etc.) y se implementa en el orden que decidas.
+================================================================================

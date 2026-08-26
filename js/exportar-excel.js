@@ -344,9 +344,22 @@
     if (typeof JSZip === 'undefined') {
       throw new Error('JSZip no disponible (revisá tu conexión a internet).');
     }
+    // Interruptores de Configuración (B6): hoja Indicadores y gráficos
+    // se pueden apagar. Con los defaults el comportamiento es el histórico.
+    try {
+      if (window.MA_Prefs) {
+        if (MA_Prefs.get('excelGraficos') === false) plan.graficos = [];
+        if (MA_Prefs.get('excelIndicadores') === false) plan.indicadores = [];
+      }
+    } catch (e) { /* sin preferencias: todo como siempre */ }
+
     const graficos = plan.graficos || [];
     const pivotes = plan.pivotes || [];
-    if (!graficos.length && !pivotes.length) throw new Error('Sin gráficos ni pivotes');
+    const hayIndicadores = Array.isArray(plan.indicadores) && plan.indicadores.length;
+    const hayHojasExtra = Array.isArray(plan.hojasExtra) && plan.hojasExtra.length;
+    if (!graficos.length && !pivotes.length && !hayIndicadores && !hayHojasExtra) {
+      throw new Error('Sin gráficos ni pivotes');
+    }
 
     const buf = await workbook.xlsx.writeBuffer();
     const zip = await JSZip.loadAsync(buf);
@@ -428,7 +441,8 @@
       // Sello de build: siempre al pie de la hoja
       const inds = plan.indicadores.concat([
         { k: 'Generado', v: new Date().toLocaleString('es-AR') },
-        { k: 'Versión', v: 'Marzialetty Analitic v' + (window.MA_VERSION || '?') +
+        { k: 'Versión', v: (window.maNombreNegocio ? window.maNombreNegocio() : 'Marzialetty') +
+          ' Analitic · portal v' + (window.MA_VERSION || '?') +
           ((window.MA_BUILD) ? ' (' + window.MA_BUILD + ')' : '') }
       ]);
       inds.forEach((ind, i) => {
@@ -475,8 +489,8 @@
       let filaCursor = 1;
       graficos.forEach(g => {
         const series = g.series || [];
-        // fila título + nombres de serie
-        let celdasCab = celdaTexto('A' + filaCursor, g.titulo || 'Gráfico');
+        // Fila de encabezados: "Categoría" en A, nombres de serie en B, C, etc.
+        let celdasCab = celdaTexto('A' + filaCursor, 'Categoría');
         series.forEach((s, si) => { celdasCab += celdaTexto(colLetra(1 + si) + filaCursor, s.nombre || 'Serie'); });
         filas.push('<row r="' + filaCursor + '">' + celdasCab + '</row>');
         const nFilas = Math.max(g.categorias.length, ...series.map(s => s.datos.length));

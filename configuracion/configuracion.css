@@ -363,3 +363,756 @@
     padding: 11px 8px;
   }
 }
+
+/* ============================================
+   COMPONENTES NUEVOS v3.5
+   ============================================ */
+
+/* ---------- Subtítulos y campos de formulario ---------- */
+.cfg-subtitulo {
+  font-size: 1rem;
+  font-weight: 700;
+  color: #2d3436;
+  margin: 20px 0 10px;
+}
+
+.cfg-campo {
+  margin: 0 0 16px;
+}
+
+.cfg-campo label {
+  display: block;
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: #2d3436;
+  margin-bottom: 6px;
+}
+
+.cfg-campo input[type="text"],
+.cfg-campo select,
+.cfg-snap-guardar input {
+  width: 100%;
+  max-width: 460px;
+  padding: 10px 12px;
+  border: 1.5px solid rgba(45, 52, 54, 0.22);
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 0.95rem;
+  color: #2d3436;
+  background: #fff;
+}
+
+.cfg-campo input[type="text"]:focus-visible,
+.cfg-campo select:focus-visible,
+.cfg-snap-guardar input:focus-visible {
+  outline: 3px solid #0984e3;
+  outline-offset: 1px;
+}
+
+.cfg-campo-doble {
+  display: flex;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.cfg-campo-doble > .cfg-campo {
+  flex: 1 1 240px;
+}
+
+.cfg-fieldset {
+  border: 1.5px solid rgba(45, 52, 54, 0.14);
+  border-radius: 10px;
+  padding: 14px 16px 16px;
+  margin: 0 0 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cfg-fieldset legend {
+  font-weight: 700;
+  font-size: 0.88rem;
+  padding: 0 8px;
+  color: #2d3436;
+}
+
+/* ---------- Switch (interruptor) ---------- */
+.cfg-switch {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+  font-size: 0.92rem;
+  color: #444f54;
+  line-height: 1.45;
+}
+
+.cfg-switch input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.cfg-slider {
+  width: 42px;
+  height: 23px;
+  border-radius: 999px;
+  background: #aeb9be;
+  position: relative;
+  transition: background 0.2s ease;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.cfg-slider::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  transition: left 0.2s ease;
+}
+
+.cfg-switch input:checked + .cfg-slider {
+  background: #00b894;
+}
+
+.cfg-switch input:checked + .cfg-slider::after {
+  left: 22px;
+}
+
+.cfg-switch input:focus-visible + .cfg-slider {
+  outline: 3px solid #0984e3;
+  outline-offset: 2px;
+}
+
+.cfg-switches-columna {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.cfg-switch-destacada {
+  display: flex;
+  padding: 13px 15px;
+  border: 1.5px solid rgba(45, 52, 54, 0.14);
+  border-radius: 10px;
+  margin-top: 14px;
+}
+
+/* ---------- Segmentado chico ---------- */
+.seg-chico button {
+  padding: 8px 16px;
+  font-size: 0.86rem;
+}
+
+/* ---------- Cuota de almacenamiento (A5/A6) ---------- */
+.cfg-cuota {
+  background: rgba(45, 52, 54, 0.05);
+  border-radius: 10px;
+  padding: 13px 15px;
+  margin: 0 0 18px;
+}
+
+.cuota-texto {
+  font-size: 0.88rem;
+  color: #444f54;
+  margin-bottom: 9px;
+  font-weight: 600;
+}
+
+.cuota-barra {
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(45, 52, 54, 0.12);
+  overflow: hidden;
+}
+
+.cuota-llenado {
+  height: 100%;
+  width: 0;
+  min-width: 0;
+  background: linear-gradient(90deg, #00b894, #0984e3);
+  border-radius: 999px;
+  transition: width 0.5s ease;
+}
+
+.cuota-llenado.lleno {
+  background: linear-gradient(90deg, #e17055, #d63031);
+}
+
+.cfg-btn-persistir {
+  margin-top: 11px;
+}
+
+/* ---------- Acciones de tarjeta ---------- */
+.sc-acciones {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.sc-acciones .btn {
+  white-space: nowrap;
+}
+
+/* ---------- Botones que envuelven <input file> ---------- */
+label.cfg-btn-archivo {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* ---------- Details (preferencias solo-prefs, changelog, atajos) ---------- */
+.cfg-detalle-prefs,
+.cfg-details {
+  margin-top: 16px;
+  border: 1.5px dashed rgba(45, 52, 54, 0.25);
+  border-radius: 10px;
+  padding: 12px 16px;
+}
+
+.cfg-detalle-prefs summary,
+.cfg-details summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #2d3436;
+  user-select: none;
+}
+
+.cfg-detalle-prefs[open],
+.cfg-details[open] {
+  border-style: solid;
+}
+
+.cfg-details p {
+  margin: 10px 0 0;
+}
+
+/* ---------- Logo (B2) ---------- */
+.cfg-logo-fila {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+#logoPreview {
+  max-height: 46px;
+  max-width: 150px;
+  border-radius: 8px;
+  border: 1px solid rgba(45, 52, 54, 0.15);
+  background: #fff;
+  padding: 3px;
+}
+
+/* ---------- Estado del asistente (C1) ---------- */
+.cfg-chat-estado {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #2d3436;
+}
+
+.chat-estado-dot.grande {
+  width: 13px;
+  height: 13px;
+  margin: 0 !important;
+}
+
+/* ---------- Lista de conversaciones / snapshots (C4) ---------- */
+.cfg-lista-chats {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cfg-lista-chats .cfg-chat-vacio {
+  color: #8a959a;
+  font-size: 0.9rem;
+}
+
+.cfg-chat-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  border: 1.5px solid rgba(45, 52, 54, 0.13);
+  border-radius: 10px;
+  flex-wrap: wrap;
+  transition: border-color 0.15s ease;
+}
+
+.cfg-chat-item:hover {
+  border-color: rgba(217, 172, 0, 0.6);
+}
+
+.cc-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 170px;
+  flex: 1;
+}
+
+.cc-info strong {
+  font-size: 0.94rem;
+  color: #2d3436;
+}
+
+.cc-info span {
+  font-size: 0.78rem;
+  color: #8a959a;
+}
+
+.cc-acciones {
+  display: flex;
+  gap: 7px;
+}
+
+/* ---------- Snapshots (A4) ---------- */
+.cfg-snap-guardar {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.cfg-snap-guardar input {
+  flex: 1;
+  min-width: 210px;
+  max-width: none;
+}
+
+/* ---------- Diagnóstico (E1) ---------- */
+.cfg-diag {
+  margin: 0 0 16px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+  gap: 10px;
+}
+
+.cfg-diag > div {
+  border: 1.5px solid rgba(45, 52, 54, 0.12);
+  border-radius: 10px;
+  padding: 11px 13px;
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.cfg-diag dt {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #8a959a;
+  font-weight: 700;
+}
+
+.cfg-diag dd {
+  margin: 5px 0 0;
+  font-weight: 700;
+  color: #2d3436;
+  font-size: 0.94rem;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.cfg-badge {
+  font-size: 0.66rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  border-radius: 999px;
+  padding: 3px 9px;
+  background: rgba(99, 110, 114, 0.14);
+  color: #5d6a70;
+}
+
+.cfg-badge.ok {
+  background: rgba(0, 184, 148, 0.16);
+  color: #00876a;
+}
+
+.cfg-badge.mal {
+  background: rgba(225, 112, 85, 0.16);
+  color: #b4552f;
+}
+
+/* ---------- Registro de actividad (E3) ---------- */
+.cfg-log-tabla {
+  max-height: 340px;
+  overflow: auto;
+  border: 1.5px solid rgba(45, 52, 54, 0.12);
+  border-radius: 10px;
+}
+
+.cfg-log-tabla table,
+.cfg-preview-tabla table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+
+.cfg-log-tabla th,
+.cfg-preview-tabla th {
+  position: sticky;
+  top: 0;
+  background: #f5f6f7;
+  text-align: left;
+  padding: 9px 12px;
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #636e72;
+  z-index: 1;
+}
+
+.cfg-log-tabla td,
+.cfg-preview-tabla td {
+  padding: 8px 12px;
+  border-top: 1px solid rgba(45, 52, 54, 0.08);
+  color: #444f54;
+  vertical-align: top;
+}
+
+/* ---------- Vista previa de datos (A3) ---------- */
+.cfg-preview-tabla {
+  overflow: auto;
+  max-height: 380px;
+  border: 1.5px solid rgba(45, 52, 54, 0.12);
+  border-radius: 10px;
+}
+
+.cfg-preview-tabla + .cfg-preview-tabla {
+  margin-top: 6px;
+}
+
+/* ---------- Botón deshacer dentro del aviso flotante (A9) ---------- */
+.cfg-btn-deshacer {
+  margin-left: 12px;
+  background: #f1c40f;
+  color: #2d3436;
+  border: none;
+  font-weight: 800;
+  cursor: pointer;
+  padding: 7px 14px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 0.88rem;
+}
+
+.cfg-btn-deshacer:hover {
+  background: #ffd32a;
+}
+
+/* ---------- Privacidad (F2) ---------- */
+.cfg-lista-privacidad {
+  margin: 0 0 6px;
+  padding-left: 22px;
+  color: #444f54;
+  font-size: 0.92rem;
+  line-height: 1.65;
+}
+
+/* ---------- Changelog (E4) ---------- */
+.cfg-changelog {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  font-size: 0.92rem;
+  color: #444f54;
+}
+
+.cfg-changelog ul {
+  margin: 5px 0 0;
+  padding-left: 19px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cfg-changelog strong {
+  color: #2d3436;
+  font-size: 0.95rem;
+}
+
+/* ---------- Atajos de teclado (D4) ---------- */
+.cfg-tabla-atajos {
+  border-collapse: collapse;
+  margin-top: 12px;
+}
+
+.cfg-tabla-atajos td {
+  padding: 7px 18px 7px 0;
+  font-size: 0.92rem;
+  color: #444f54;
+}
+
+kbd {
+  background: #2d3436;
+  color: #fff;
+  border-radius: 5px;
+  padding: 2px 8px;
+  font-size: 0.76rem;
+  font-family: inherit;
+  box-shadow: 0 2px 0 #11151a;
+  display: inline-block;
+  min-width: 14px;
+  text-align: center;
+}
+
+/* ---------- Textarea reporte problema (E5) ---------- */
+.cfg-textarea-reporte {
+  width: 100%;
+  min-height: 280px;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.82rem;
+  padding: 12px;
+  border-radius: 8px;
+  border: 1.5px solid rgba(45, 52, 54, 0.2);
+  resize: vertical;
+  background: #fafbfc;
+  color: #2d3436;
+}
+
+/* ---------- Modal genérico (A3/A4/E5) ---------- */
+.cfg-modal-fondo {
+  position: fixed;
+  inset: 0;
+  background: rgba(20, 26, 29, 0.58);
+  backdrop-filter: blur(2px);
+  z-index: 4000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.cfg-modal {
+  background: #fff;
+  border-radius: 14px;
+  width: 100%;
+  max-width: 880px;
+  max-height: min(85vh, 760px);
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
+
+.cfg-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 15px 20px;
+  border-bottom: 1px solid rgba(45, 52, 54, 0.1);
+  flex-shrink: 0;
+}
+
+.cfg-modal-head h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  color: #2d3436;
+}
+
+.cfg-modal-cerrar {
+  appearance: none;
+  border: none;
+  background: transparent;
+  font-size: 1.7rem;
+  line-height: 1;
+  cursor: pointer;
+  color: #636e72;
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+
+.cfg-modal-cerrar:hover {
+  background: rgba(45, 52, 54, 0.08);
+  color: #2d3436;
+}
+
+.cfg-modal-cuerpo {
+  padding: 18px 20px 22px;
+  overflow: auto;
+}
+
+/* ============================================
+   MODO OSCURO - componentes nuevos
+   ============================================ */
+
+[data-theme="dark"] .cfg-subtitulo {
+  color: #f5f7f8;
+}
+
+[data-theme="dark"] .cfg-campo label,
+[data-theme="dark"] .cfg-fieldset legend,
+[data-theme="dark"] .cfg-details summary,
+[data-theme="dark"] .cfg-detalle-prefs summary {
+  color: #dfe6e9;
+}
+
+[data-theme="dark"] .cfg-campo input[type="text"],
+[data-theme="dark"] .cfg-campo select,
+[data-theme="dark"] .cfg-snap-guardar input {
+  background: #1b2226;
+  color: #dfe6e9;
+  border-color: #39454b;
+}
+
+[data-theme="dark"] .cfg-fieldset,
+[data-theme="dark"] .cfg-chat-item {
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+[data-theme="dark"] .cfg-switch {
+  color: #cfd9dd;
+}
+
+[data-theme="dark"] .cfg-switch input:checked + .cfg-slider {
+  background: #00b894;
+}
+
+[data-theme="dark"] .cfg-cuota {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+[data-theme="dark"] .cuota-texto {
+  color: #cfd9dd;
+}
+
+[data-theme="dark"] .cuota-barra {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+[data-theme="dark"] .cfg-chat-estado {
+  color: #f5f7f8;
+}
+
+[data-theme="dark"] .cc-info strong,
+[data-theme="dark"] .cfg-diag dd {
+  color: #f5f7f8;
+}
+
+[data-theme="dark"] .cc-info span,
+[data-theme="dark"] .cfg-diag dt {
+  color: #8fa0a7;
+}
+
+[data-theme="dark"] .cfg-diag > div {
+  border-color: rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+[data-theme="dark"] .cfg-badge.ok {
+  background: rgba(0, 184, 148, 0.2);
+  color: #4fd8bd;
+}
+
+[data-theme="dark"] .cfg-badge.mal {
+  background: rgba(225, 112, 85, 0.22);
+  color: #ffb3a1;
+}
+
+[data-theme="dark"] .cfg-log-tabla,
+[data-theme="dark"] .cfg-preview-tabla {
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+[data-theme="dark"] .cfg-log-tabla th,
+[data-theme="dark"] .cfg-preview-tabla th {
+  background: #232b2f;
+  color: #a7b4b9;
+}
+
+[data-theme="dark"] .cfg-log-tabla td,
+[data-theme="dark"] .cfg-preview-tabla td {
+  border-top-color: rgba(255, 255, 255, 0.07);
+  color: #cfd9dd;
+}
+
+[data-theme="dark"] .cfg-detalle-prefs,
+[data-theme="dark"] .cfg-details {
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+[data-theme="dark"] .cfg-changelog strong {
+  color: #f5f7f8;
+}
+
+[data-theme="dark"] .cfg-changelog,
+[data-theme="dark"] .cfg-lista-privacidad,
+[data-theme="dark"] .cfg-tabla-atajos td {
+  color: #cfd9dd;
+}
+
+[data-theme="dark"] kbd {
+  background: #39454b;
+  box-shadow: 0 2px 0 #161b1e;
+}
+
+[data-theme="dark"] .cfg-textarea-reporte {
+  background: #1b2226;
+  color: #dfe6e9;
+  border-color: #39454b;
+}
+
+[data-theme="dark"] .cfg-modal {
+  background: #232b2f;
+}
+
+[data-theme="dark"] .cfg-modal-head {
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+}
+
+[data-theme="dark"] .cfg-modal-head h3 {
+  color: #f5f7f8;
+}
+
+[data-theme="dark"] .cfg-modal-cerrar {
+  color: #a7b4b9;
+}
+
+[data-theme="dark"] .cfg-modal-cerrar:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+
+[data-theme="dark"] #logoPreview {
+  background: #fff;
+  border-color: rgba(255, 255, 255, 0.15);
+}
+
+/* ---------- Responsive nuevo ---------- */
+@media (max-width: 560px) {
+  .cfg-campo-doble {
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .cfg-diag {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .cfg-modal-fondo {
+    padding: 10px;
+  }
+}

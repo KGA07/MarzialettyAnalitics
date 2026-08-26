@@ -1,0 +1,297 @@
+================================================================================
+ MEJORAS POSIBLES - SECCIÓN CONFIGURACIÓN · Marzialetty Analitic
+ Análisis sobre la versión actual (v3.4) · agosto 2026
+================================================================================
+
+ESTADO ACTUAL DE LA SECCIÓN
+--------------------------------------------------------------------------------
+La página Configuración (configuracion/) hoy ofrece:
+  1. Datos guardados: tarjetas de Ventas / Stock / Costos (IndexedDB),
+     Dashboard (localStorage propio) y Chats IA, con borrado individual
+     y "Liberar todos los datos".
+  2. Apariencia: tema Claro / Oscuro / Sistema.
+  3. Al iniciar las secciones: preguntar cada vez / restaurar automático /
+     no ofrecer restaurar.
+  4. Acerca de: versión del portal y accesos a los módulos.
+
+Lo que sigue es el catálogo completo de mejoras implementables, agrupadas
+por tema. Cada una indica esfuerzo (BAJO / MEDIO / ALTO), prioridad sugerida
+(1 = primero) y dependencias si las tiene.
+
+LEYENDA
+--------------------------------------------------------------------------------
+Esfuerzo:   cuánto trabajo lleva y cuánto riesgo introduce.
+Prioridad:  1 = alto valor ya · 2 = conviene pronto · 3 = cuando haya tiempo.
+Depende:    archivos que hay que tocar además de configuracion/.
+
+--------------------------------------------------------------------------------
+A. DATOS GUARDADOS Y COPIAS DE SEGURIDAD  (lo más valioso)
+--------------------------------------------------------------------------------
+
+[CFG-A1] Exportar copia de seguridad completa
+  Descargar un solo archivo .json con TODO lo guardado: ventas, stock,
+  costos, datos del Dashboard, chats y preferencias. Sirve para mudarse
+  de computadora/navegador o guardar una copia de respaldo.
+  Esfuerzo: MEDIO · Prioridad: 1 · Depende: nada (usa Persistencia.claves()).
+
+[CFG-A2] Importar copia de seguridad
+  Cargar ese .json y restaurar todo, validando formato y versión antes,
+  con confirmación de qué va a pisar.
+  Esfuerzo: MEDIO · Prioridad: 1 · Depende: CFG-A1.
+
+[CFG-A3] Vista previa de los datasets
+  Botón "Ver" en cada tarjeta: muestra las primeras filas del dataset
+  guardado en una mini-tabla sin salir de Configuración (útil para
+  confirmar qué archivo es el que está guardado).
+  Esfuerzo: BAJO-MEDIO · Prioridad: 2.
+
+[CFG-A4] Snapshots con nombre por sección
+  Guardar más de una versión por sección ("Ventas septiembre",
+  "Ventas cierre anual") y elegir cuál restaurar. Hoy solo existe el
+  último guardado.
+  Esfuerzo: ALTO · Prioridad: 3 · Depende: persistencia.js (nuevo store),
+  banners de restauración de las secciones.
+
+[CFG-A5] Espacio usado real y barra de cuota
+  Con navigator.storage.estimate(): barra "X MB de Y MB" por sección y
+  total. Hoy el tamaño solo se estima en texto.
+  Esfuerzo: BAJO · Prioridad: 1.
+
+[CFG-A6] Proteger los datos del navegador
+  Botón que pide navigator.storage.persist() para que Chrome no borre
+  los datos guardados si falta espacio; muestra estado otorgado/denegado.
+  Esfuerzo: BAJO · Prioridad: 1.
+
+[CFG-A7] Exportar un dataset suelto
+  Desde cada tarjeta, botón para descargar ese dataset como .xlsx o .json
+  sin entrar a la sección.
+  Esfuerzo: MEDIO · Prioridad: 2 · Depende: js/exportar-excel.js.
+
+[CFG-A8] Mover datos entre módulos
+  Llevar las ventas guardadas del módulo Ventas al Dashboard (y viceversa)
+  sin recargar archivos. Hoy son mundos separados a propósito.
+  Esfuerzo: ALTO · Prioridad: 3 · Depende: dashboard.js, formatos compatibles.
+
+[CFG-A9] Deshacer borrado
+  Tras borrar, mantener el dato 10 segundos en memoria con botón "Deshacer"
+  en el aviso. Evita arrepentimientos por un clic.
+  Esfuerzo: MEDIO · Prioridad: 2.
+
+--------------------------------------------------------------------------------
+B. PREFERENCIAS FUNCIONALES DEL PORTAL
+--------------------------------------------------------------------------------
+
+[CFG-B1] Nombre del negocio personalizable
+  Campo de texto (default "Marzialetty") que reemplaza el nombre en el
+  pie de los PDF ejecutivos, hoja Indicadores de los Excel y título del
+  informe consolidado.
+  Esfuerzo: BAJO-MEDIO · Prioridad: 1 · Depende: comun.js, informe-pdf.js,
+  exportar-excel.js.
+
+[CFG-B2] Logo en los informes
+  Subir una imagen (PNG/JPG) que se guarda local y aparece en el encabezado
+  de los PDF ejecutivos junto al nombre del negocio.
+  Esfuerzo: MEDIO · Prioridad: 2 · Depende: informe-pdf.js (jsPDF addImage).
+
+[CFG-B3] Formato de números y moneda
+  Elegir cómo se muestran importes: $ 1.234,56 (es-AR, actual) u otros;
+  cantidad de decimales; etiqueta de moneda (ARS/USD).
+  Aplica a KPIs, tablas, exports y PDFs.
+  Esfuerzo: MEDIO-ALTO · Prioridad: 2 · Depende: comun.js (formateadores),
+  exportar-excel.js, informe-pdf.js, tablas de cada sección.
+
+[CFG-B4] Filas por página en las tablas
+  Selector 25 / 50 / 100 (hoy fijo) que tabla-pro.js usa en todas las
+  secciones.
+  Esfuerzo: BAJO · Prioridad: 1 · Depende: js/tabla-pro.js.
+
+[CFG-B5] Opciones del PDF ejecutivo
+  Interruptores: incluir hallazgos automáticos sí/no, orientación vertical
+  u horizontal, incluir KPIs secundarios.
+  Esfuerzo: MEDIO · Prioridad: 2 · Depende: informe-pdf.js y llamadas en
+  las 4 secciones.
+
+[CFG-B6] Opciones del export Excel
+  Interruptores: incluir hoja Indicadores sí/no, incluir gráficos sí/no,
+  prefijo del nombre de archivo.
+  Esfuerzo: BAJO-MEDIO · Prioridad: 2 · Depende: exportar-excel.js.
+
+[CFG-B7] Sucursales / depósitos editables
+  Hoy Las Heras y Pico Truncado están fijas en el código. Permitir renombrar
+  o agregar depósitos y que Stock/Dashboard usen esos nombres.
+  Esfuerzo: ALTO · Prioridad: 3 · Depende: Dashboard/data-manager.js.
+
+[CFG-B8] Reglas del clasificador de ventas editables
+  Ver y ajustar las palabras clave que asignan clasificaciones
+  (Cooperativa, Distribuidores, etc.) para casos especiales.
+  Esfuerzo: ALTO · Prioridad: 3 · Depende: comun.js (parser universal).
+
+--------------------------------------------------------------------------------
+C. CHAT CON INTELIGENCIA ARTIFICIAL
+--------------------------------------------------------------------------------
+
+[CFG-C1] Estado de conexión visible
+  Punto verde/rojo "Asistente conectado" que hace ping a la API al abrir
+  la página, así el usuario sabe si el chat funciona sin probarlo.
+  Esfuerzo: BAJO · Prioridad: 1 · Depende: groq-chat.js (exponer estado).
+
+[CFG-C2] Modelo del asistente
+  Elegir modelo de Groq: rápido (respuestas instantáneas) o completo
+  (mejor análisis). Guardado y usado por groq-chat.js.
+  Esfuerzo: BAJO · Prioridad: 2 · Depende: groq-chat.js.
+
+[CFG-C3] Tono de las respuestas
+  Selector: resumido / equilibrado / detallado. Cambia la instrucción
+  de sistema que recibe el modelo.
+  Esfuerzo: BAJO · Prioridad: 2 · Depende: groq-chat.js.
+
+[CFG-C4] Borrar conversaciones una por una
+  En lugar de borrar todas juntas, listar las conversaciones guardadas
+  (Dashboard, Ventas, Costos, Stock, Inicio) con borrado individual.
+  Esfuerzo: BAJO · Prioridad: 1 · Depende: Persistencia.claves('chats') (ya existe).
+
+[CFG-C5] Exportar una conversación
+  Descargar el chat como .txt o PDF para archivar consultas útiles.
+  Esfuerzo: BAJO-MEDIO · Prioridad: 2.
+
+[CFG-C6] Memoria del chat configurable
+  Cuántos mensajes recuerda el asistente (10 / 20 / 40). Más memoria =
+  respuestas más contextualizadas pero más consumo de la API.
+  Esfuerzo: BAJO · Prioridad: 3 · Depende: groq-chat.js.
+
+--------------------------------------------------------------------------------
+D. APARIENCIA Y ACCESIBILIDAD
+--------------------------------------------------------------------------------
+
+[CFG-D1] Tamaño de letra global
+  Slider o selector 90% / 100% / 110% / 125% aplicado al html (font-size).
+  Mejora lectura en monitores lejos o pantallas chicas.
+  Esfuerzo: BAJO · Prioridad: 1 · Depende: styles.css (usar rem ya lo hace).
+
+[CFG-D2] Alto contraste
+  Tema especial con bordes marcados y colores saturados para visión baja.
+  Esfuerzo: MEDIO · Prioridad: 3 · Depende: theme.css nuevo bloque.
+
+[CFG-D3] Reducir animaciones (manual)
+  Toggle además del automático del sistema: apaga transiciones/skeletons.
+  Ya hay base CSS (prefers-reduced-motion); falta la clase manual.
+  Esfuerzo: BAJO · Prioridad: 1 · Depende: styles.css.
+
+[CFG-D4] Atajos de teclado
+  Teclas rápidas navegables (ej: Alt+V → Ventas, Alt+C → Costos...) con
+  lista documentada en esta página.
+  Esfuerzo: MEDIO · Prioridad: 3 · Depende: comun.js.
+
+[CFG-D5] Tour guiado reactivable
+  Recorrido inicial por el portal (cargar archivo → ver gráficos → exportar)
+  que se puede relanzar desde acá.
+  Esfuerzo: ALTO · Prioridad: 3.
+
+--------------------------------------------------------------------------------
+E. INFORMACIÓN Y DIAGNÓSTICO
+--------------------------------------------------------------------------------
+
+[CFG-E1] Panel de diagnóstico
+  Tarjeta "Estado del sistema": versión instalada vs versión publicada,
+  service worker activo, conexión online/offline, espacio usado, navegador.
+  Sirve para resolver dudas tipo "no veo lo nuevo".
+  Esfuerzo: BAJO-MEDIO · Prioridad: 1.
+
+[CFG-E2] Forzar actualización
+  Botón que limpia caches del service worker y recarga. Solución directa
+  cuando el navegador quedó con una versión vieja cacheada.
+  Esfuerzo: BAJO · Prioridad: 1 · Depende: sw.js (mensaje al controlador).
+
+[CFG-E3] Registro de actividad
+  Historial reciente guardado localmente: archivos procesados, fecha,
+  filas detectadas, errores. Tabla simple de últimas 20 acciones.
+  Esfuerzo: MEDIO · Prioridad: 2 · Depende: persistencia.js (store 'log'),
+  llamadas desde las secciones.
+
+[CFG-E4] Novedades de cada versión (changelog)
+  Lista legible "qué cambió en v3.x" dentro de Acerca de, para saber qué
+  es nuevo sin mirar GitHub.
+  Esfuerzo: BAJO · Prioridad: 1.
+
+[CFG-E5] Reportar un problema
+  Link/botón que arma un texto con diagnóstico (versión, navegador, error
+  reciente) listo para pegar en un mensaje.
+  Esfuerzo: BAJO · Prioridad: 2 · Depende: CFG-E1/E3.
+
+--------------------------------------------------------------------------------
+F. PRIVACIDAD Y CONTROL
+--------------------------------------------------------------------------------
+
+[CFG-F1] Bloqueo con PIN local
+  PIN de 4 dígitos guardado localmente: al volver a la pestaña pide el PIN
+  (útil si la computadora queda abierta en el negocio). Con recuperación
+  por pregunta secreta o borrando todo.
+  Esfuerzo: MEDIO-ALTO · Prioridad: 3 · Depende: comun.js (gate en cada página).
+
+[CFG-F2] Transparencia de privacidad
+  Tarjeta clara: "Tus datos nunca salen de este equipo" + lista exacta de
+  las únicas conexiones externas (API del asistente, CDNs de librerías)
+  y qué información ve cada una.
+  Esfuerzo: BAJO · Prioridad: 1.
+
+[CFG-F3] Modo privado temporal
+  Interruptor "No guardar nada en esta sesión": las secciones funcionan
+  normal pero no escriben en IndexedDB/localStorage hasta desactivarlo.
+  Esfuerzo: MEDIO · Prioridad: 3 · Depende: persistencia.js (flag global).
+
+--------------------------------------------------------------------------------
+G. TÉCNICAS INTERNAS (calidad y mantenimiento)
+--------------------------------------------------------------------------------
+
+[CFG-G1] Centro único de preferencias
+  Hoy las preferencias quedan dispersas (ma_tema, ma_restauracion, ...).
+  Unificar en un objeto MA_PREFS con una clave, con valores default y
+  migración automática de las claves viejas. Facilita TODO lo anterior.
+  Esfuerzo: MEDIO · Prioridad: 1 (hacerlo ANTES de agregar muchas preferencias).
+
+[CFG-G2] Exportar/importar SOLO preferencias
+  Sin datos pesados: ideal para replicar ajustes en otra máquina.
+  Esfuerzo: BAJO · Prioridad: 2 · Depende: CFG-G1.
+
+[CFG-G3] Tests automáticos de la sección
+  Probar describir(), leerDashboard(), armado de tarjetas y preferencia
+  de inicio con Node (como los tests existentes de parser/export).
+  Esfuerzo: BAJO-MEDIO · Prioridad: 2.
+
+[CFG-G4] Accesibilidad de formularios
+  aria-live en avisos, labels asociados, foco gestionado tras borrar.
+  Esfuerzo: BAJO · Prioridad: 2.
+
+--------------------------------------------------------------------------------
+QUÉ NO VALE LA PENA (fuera de alcance razonable)
+--------------------------------------------------------------------------------
+  - Multi-idioma: hay un solo perfil de usuario hispanohablante.
+  - Sincronización en la nube entre equipos: contradice el principio
+    "todo local"; la copia de seguridad por archivo ([CFG-A1/A2]) cubre
+    esa necesidad sin servidores ni cuentas.
+  - Multi-usuario con permisos: el portal es de uso interno familiar.
+
+--------------------------------------------------------------------------------
+ORDEN SUGERIDO DE IMPLEMENTACIÓN (por lotes)
+--------------------------------------------------------------------------------
+LOTE 1 · Confianza y diagnóstico (todo BAJO, sin tocar otras páginas)
+  → CFG-G1 (base de preferencias), E1, E2, E4, F2, A5, A6, C1, C4, D1, D3
+  Resultado: la sección se siente profesional y soluciona quejas reales
+  (versión vieja en caché, no saber si hay datos, letra chica).
+
+LOTE 2 · Copias de seguridad (el valor más grande a mediano plazo)
+  → CFG-A1, A2, A9, C5, G3 (tests)
+  Resultado: tranquilidad total: nada se pierde y todo se puede mudar.
+
+LOTE 3 · Personalización de informes
+  → CFG-B1, B2, B4, B5, B6, G2, G4
+  Resultado: los PDFs y Excels salen con la identidad y el formato que
+  quiere el negocio.
+
+LOTE 4 · Funciones grandes (una por versión)
+  → CFG-A3, A4, A7, B3, C2, C3, C6, E3, E5
+  Resultado: pulido experto.
+
+LOTE 5 · Solo si aparecen necesidades reales
+  → CFG-A8, B7, B8, D2, D4, D5, F1, F3
+================================================================================
