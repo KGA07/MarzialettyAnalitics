@@ -692,6 +692,11 @@ window.exportarPDF = function() {
   });
   const topProd = Object.entries(movPorProd).sort((a, b) => b[1] - a[1]).slice(0, 5);
 
+  // Datos para gráficos
+  const entradasPorDep = agrupar(datosFiltrados, 'deposito', 'entrada', 'sum');
+  const salidasPorDep = agrupar(datosFiltrados, 'deposito', 'salida', 'sum');
+  const movPorTipo = agrupar(datosFiltrados, 'tipoComp', 'entrada', 'count');
+
   // hallazgos automáticos
   const hallazgos = [];
   const entradas = sum('entrada'), salidas = sum('salida');

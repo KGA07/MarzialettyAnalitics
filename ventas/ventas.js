@@ -515,6 +515,10 @@ window.exportarPDF = function() {
   const topClientes = agrupar(datosFiltrados, 'cliente', 'litros', 5);
   const topProductos = agrupar(datosFiltrados, 'descripcion', 'total', 5);
 
+  // Datos para gráficos
+  const litrosPorClas = agrupar(datosFiltrados, 'clasificacion', 'litros');
+  const ventasPorClas = agrupar(datosFiltrados, 'clasificacion', 'total');
+
   // hallazgos automáticos
   const hallazgos = [];
   const porClas = agrupar(datosFiltrados, 'clasificacion', 'litros');
