@@ -444,6 +444,7 @@ const DataManager = (() => {
       }
 
       // Detectar TODAS las hojas reconocibles (una mejor candidata por tipo)
+      try {
       const porTipo = {};
       for (const hoja of hojas) {
         avisarCarga('Analizando "' + hoja.nombre + '"...');
@@ -511,6 +512,9 @@ const DataManager = (() => {
       const mejor = porTipo[tiposDetectados[0]];
       aoa = mejor.hoja;
       origenHoja = mejor.nombreHoja;
+      } finally {
+        window.ocultarCarga && window.ocultarCarga();
+      }
     } else {
       throw new Error('Formato no soportado. Usá .xlsx, .xls o .csv');
     }
