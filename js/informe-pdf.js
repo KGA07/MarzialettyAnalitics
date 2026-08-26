@@ -70,56 +70,84 @@
   
   // Renderizar un gráfico de Chart.js a imagen para el PDF
   function renderizarGraficoParaPDF(grafico) {
+    const esCircular = ['doughnut', 'pie'].includes(grafico.tipo);
+    const canvasW = esCircular ? 480 : 960;
+    const canvasH = esCircular ? 480 : 500;
+    const aspectRatio = canvasW / canvasH;
+
     return new Promise((resolve) => {
       try {
         const canvas = document.createElement('canvas');
-        canvas.width = 800;
-        canvas.height = 400;
+        canvas.width = canvasW;
+        canvas.height = canvasH;
         const ctx = canvas.getContext('2d');
-        
+
+        // Fondo blanco para que no quede transparente en el PDF
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvasW, canvasH);
+
+        const nCategorias = (grafico.datos.labels || []).length;
+        const esBarGrande = grafico.tipo === 'bar' && nCategorias > 8;
+
         // Configuración del gráfico
         const options = {
           responsive: false,
           maintainAspectRatio: false,
           animation: false,
+          layout: { padding: { top: 8, right: 16, bottom: 4, left: 8 } },
           plugins: {
-            legend: { 
-              display: true, 
-              position: 'top',
-              labels: { color: '#2d3436', font: { size: 12 } }
+            legend: {
+              display: true,
+              position: esCircular ? 'right' : 'top',
+              labels: {
+                color: '#2d3436',
+                font: { size: esCircular ? 13 : 11, family: 'Helvetica' },
+                boxWidth: 14,
+                padding: 10
+              }
             },
             title: {
               display: true,
               text: grafico.titulo || '',
               color: '#2d3436',
-              font: { size: 14, weight: 'bold' }
+              font: { size: 15, weight: 'bold', family: 'Helvetica' },
+              padding: { bottom: 8 }
             }
           },
-          scales: ['doughnut', 'pie'].includes(grafico.tipo) ? {} : {
-            x: { 
-              ticks: { color: '#636e72', maxRotation: 45 },
-              grid: { color: '#dfe6e9' }
+          scales: esCircular ? {} : {
+            x: {
+              ticks: {
+                color: '#636e72',
+                font: { size: esBarGrande ? 9 : 11, family: 'Helvetica' },
+                maxRotation: 45,
+                minRotation: 0
+              },
+              grid: { color: '#ecf0f1' }
             },
-            y: { 
+            y: {
               beginAtZero: true,
-              ticks: { color: '#636e72' },
-              grid: { color: '#dfe6e9' }
+              ticks: {
+                color: '#636e72',
+                font: { size: 11, family: 'Helvetica' },
+                callback: function(v) { return typeof v === 'number' && v >= 1000 ? (v/1000).toFixed(0) + 'k' : v; }
+              },
+              grid: { color: '#ecf0f1' }
             }
           }
         };
-        
+
         const chart = new Chart(ctx, {
           type: grafico.tipo,
           data: grafico.datos,
           options: options
         });
-        
-        // Esperar a que se renderice
+
+        // Esperar a que se renderice completamente
         setTimeout(() => {
           const imgData = canvas.toDataURL('image/png');
           chart.destroy();
-          resolve(imgData);
-        }, 100);
+          resolve({ imgData, aspectRatio });
+        }, 150);
       } catch (e) {
         console.error('Error al renderizar gráfico para PDF:', e);
         resolve(null);
@@ -239,29 +267,25 @@
       // --- gráficos principales (máximo 2-3) ---
       if (opc.graficos && opc.graficos.length) {
         const maxGraficos = Math.min(opc.graficos.length, 3);
+        const anchoImg = ancho - 28; // 182mm en A4 portrait
+
         for (let i = 0; i < maxGraficos; i++) {
           const grafico = opc.graficos[i];
-          const imgData = await renderizarGraficoParaPDF(grafico);
-          if (!imgData) continue;
-          
-          // Verificar si cabe en la página actual
-          const altoGrafico = 50;
-          if (y + altoGrafico + 10 > altoPag - 20) {
+          const resultado = await renderizarGraficoParaPDF(grafico);
+          if (!resultado) continue;
+
+          const { imgData, aspectRatio } = resultado;
+          const altoImg = Math.round(anchoImg / aspectRatio);
+
+          // Verificar si cabe en la página actual (dejar 20mm para pie)
+          if (y + altoImg + 12 > altoPag - 20) {
             doc.addPage();
             y = 20;
           }
-          
-          // Agregar título del gráfico
-          doc.setFont('helvetica', 'bold');
-          doc.setFontSize(10);
-          doc.setTextColor(...OSCURO);
-          doc.text(grafico.titulo || 'Gráfico', 14, y);
-          y += 5;
-          
-          // Agregar imagen del gráfico
-          const anchoImg = ancho - 28;
-          doc.addImage(imgData, 'PNG', 14, y, anchoImg, altoGrafico);
-          y += altoGrafico + 8;
+
+          // Agregar imagen del gráfico (ya incluye título renderizado en el canvas)
+          doc.addImage(imgData, 'PNG', 14, y, anchoImg, altoImg);
+          y += altoImg + 8;
         }
       }
 
